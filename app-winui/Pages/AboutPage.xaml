@@ -1,0 +1,143 @@
+<Page
+    x:Class="LabWinUI.Pages.AboutPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource AppCardBackgroundBrush}"
+    FontFamily="{StaticResource AppFont}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="26,22,26,30" Spacing="18">
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Spacing="14">
+                    <TextBlock Text="AndroidLab 引擎工具箱" FontSize="26" FontWeight="Bold"
+                               Foreground="{ThemeResource AppBrandBrush}" />
+
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            
+                            <TextBlock Text="版本" Width="52" FontSize="13"
+                                       Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                            <TextBlock x:Name="VersionText" Text="v1.0.0" FontSize="13"
+                                       Foreground="{ThemeResource AppPrimaryTextBrush}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            
+                            <TextBlock Text="运行时" Width="52" FontSize="13"
+                                       Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                            <TextBlock x:Name="RuntimeText" Text="—" FontSize="13"
+                                       Foreground="{ThemeResource AppPrimaryTextBrush}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            
+                            <TextBlock Text="操作系统" Width="52" FontSize="13"
+                                       Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                            <TextBlock x:Name="OsText" Text="—" FontSize="13"
+                                       Foreground="{ThemeResource AppPrimaryTextBrush}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            
+                            <TextBlock Text="项目根" Width="52" FontSize="13"
+                                       Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                            <TextBlock x:Name="RootText" Text="—" FontSize="13" TextTrimming="CharacterEllipsis"
+                                       Foreground="{ThemeResource AppPrimaryTextBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Top" Spacing="3" Margin="20,6,0,0">
+                    <TextBlock Text="开发者" FontSize="11.5" HorizontalAlignment="Right"
+                               Foreground="{ThemeResource AppTertiaryTextBrush}" />
+                    <TextBlock Text="cuibolan" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right"
+                               Foreground="{ThemeResource AppPrimaryTextBrush}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- 操作卡片 -->
+            <Border Style="{StaticResource AppCardStyle}" Padding="16,14">
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Grid.Column="0" Glyph="&#xE72D;" FontSize="18"
+                              Foreground="{ThemeResource AppSecondaryTextBrush}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="分享「AndroidLab 引擎工具箱」" FontSize="13.5" FontWeight="SemiBold" />
+                        <TextBlock Text="复制仓库主页链接，方便转发给他人" Style="{StaticResource AppCaptionStyle}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="复制仓库链接" Click="OnCopyRepo"
+                            VerticalAlignment="Center" Padding="14,5" CornerRadius="4" />
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource AppCardStyle}" Padding="16,14">
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Grid.Column="0" Glyph="&#xE8A5;" FontSize="18"
+                              Foreground="{ThemeResource AppSecondaryTextBrush}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="版本更新说明" FontSize="13.5" FontWeight="SemiBold" />
+                        <TextBlock Text="在 GitHub 查看各版本变更与安装包" Style="{StaticResource AppCaptionStyle}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="查看" Click="OnOpenRepo"
+                            VerticalAlignment="Center" Padding="18,5" CornerRadius="4" />
+                </Grid>
+            </Border>
+
+            <!-- 折叠信息 -->
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      Background="{ThemeResource AppCardBackgroundBrush}"
+                      BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1" CornerRadius="8">
+                <Expander.Header>
+                    <StackPanel Spacing="2" Margin="0,2">
+                        <TextBlock Text="构建时信息" FontSize="13.5" FontWeight="SemiBold" />
+                        <TextBlock Text="显示本应用在构建与运行时生成的信息" Style="{StaticResource AppCaptionStyle}" />
+                    </StackPanel>
+                </Expander.Header>
+                <TextBlock x:Name="BuildInfoText" FontFamily="Consolas" FontSize="12" IsTextSelectionEnabled="True"
+                           Foreground="{ThemeResource AppSecondaryTextBrush}" Margin="0,4,0,6"
+                           TextWrapping="Wrap" />
+            </Expander>
+
+            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      Background="{ThemeResource AppCardBackgroundBrush}"
+                      BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1" CornerRadius="8">
+                <Expander.Header>
+                    <StackPanel Spacing="2" Margin="0,2">
+                        <TextBlock Text="第三方依赖与致谢" FontSize="13.5" FontWeight="SemiBold" />
+                        <TextBlock Text="本工具的落地离不开这些开源项目" Style="{StaticResource AppCaptionStyle}" />
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Spacing="8" Margin="0,6,0,8">
+                    <TextBlock TextWrapping="Wrap" FontSize="12.5"
+                               Foreground="{ThemeResource AppPrimaryTextBrush}">
+                        <Run Text="ApkStart" FontWeight="SemiBold" />
+                        <Run Text="（RoutineMiku/apkstart，MIT）—— 镜像选型、启动参数语义、root 路线与快照处理的重要参考。" />
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap" FontSize="12.5"
+                               Foreground="{ThemeResource AppPrimaryTextBrush}">
+                        <Run Text="Google Android Emulator" FontWeight="SemiBold" />
+                        <Run Text="—— AVD 与 sys-img 的官方运行时，ARM 转译由镜像内的 libndk_translation 提供。" />
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap" FontSize="12.5"
+                               Foreground="{ThemeResource AppPrimaryTextBrush}">
+                        <Run Text="Windows App SDK / .NET" FontWeight="SemiBold" />
+                        <Run Text="—— WinUI 3 界面框架。" />
+                    </TextBlock>
+                </StackPanel>
+            </Expander>
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>

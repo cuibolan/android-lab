@@ -1,0 +1,29 @@
+<Page
+    x:Class="LabWinUI.Pages.ImagesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource AppCardBackgroundBrush}"
+    FontFamily="{StaticResource AppFont}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="26,16,26,26" Spacing="14">
+
+            <StackPanel Spacing="2">
+                <TextBlock Text="镜像" FontSize="24" FontWeight="SemiBold" />
+                <TextBlock Text="只维护两套官方镜像：A14 带 ARM 转译日常用，A13 无转译留作对照"
+                           Style="{StaticResource AppCaptionStyle}" />
+            </StackPanel>
+
+            <StackPanel x:Name="Cards" Spacing="10" />
+
+            <Border Style="{StaticResource AppCardStyle}">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="切换镜像的正确姿势" FontSize="13" FontWeight="SemiBold" />
+                    <TextBlock Style="{StaticResource AppCaptionStyle}"
+                               Text="1. 先停止引擎 → 2. 在本页点「设为当前」 → 3. 回「实例」页点「冷启动（wipe）」。跳过 wipe 会因旧 userdata 的 APEX 与新镜像不兼容，卡在引导循环。" />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>

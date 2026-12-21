@@ -4,8 +4,28 @@ using System.Text;
 
 namespace LabWinUI.Services;
 
+/// <summary>远程目录里的一项。</summary>
+public sealed class RemoteEntry
+{
+    public string Name { get; set; } = "";
+    public string Perm { get; set; } = "";
+    public string Size { get; set; } = "";
+    public string Date { get; set; } = "";
+    public bool IsDir { get; set; }
+    public string Type => IsDir ? "目录" : "文件";
+}
+
+/// <summary>已安装应用。</summary>
+public sealed class PackageEntry
+{
+    public string Name { get; set; } = "";
+    public string Version { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public string Status { get; set; } = "";
+}
+
 /// <summary>
-/// 直连 adb.exe 的轻量封装，对齐 Python core/adb.py 的对外接口。
+/// 直连 adb.exe 的轻量封装，对齐 Python core/adb.py。
 /// 命令以参数列表交给进程（不经 shell），避免 Windows 路径空格截断。
 /// </summary>
 public sealed class AdbClient
@@ -26,6 +46,8 @@ public sealed class AdbClient
     public bool Ready => !string.IsNullOrEmpty(Exe) && File.Exists(Exe);
 
     public string Connect() => Run(new[] { "connect", Serial }, 20);
+
+    public string Disconnect() => Run(new[] { "disconnect", Serial }, 15);
 
     /// <summary>device / offline / unauthorized / not_found。</summary>
     public string State()
@@ -50,31 +72,160 @@ public sealed class AdbClient
         }
     }
 
+    public string Prop(string key)
+    {
+        try { return Shell($"getprop {key}", 15).Trim(); }
+        catch { return ""; }
+    }
+
     public Dictionary<string, string> DeviceInfo()
     {
         var info = new Dictionary<string, string>();
         foreach (var key in new[]
         {
-            "ro.product.model", "ro.build.version.release", "ro.product.cpu.abilist",
-            "sys.boot_completed", "ro.build.type"
+            "ro.product.model", "ro.build.version.release", "ro.build.version.sdk",
+            "ro.product.cpu.abilist", "sys.boot_completed", "ro.build.type", "ro.debuggable"
         })
         {
-            try { info[key] = Shell($"getprop {key}", 15).Trim(); }
-            catch { info[key] = ""; }
+            info[key] = Prop(key);
         }
         return info;
     }
 
     public string Shell(string cmd, int timeout = 30) => Run(new[] { "shell", cmd }, timeout);
 
+    /// <summary>优先 su -c，失败退回 shell（Play 镜像无 root）。</summary>
+    public string SuShell(string cmd, int timeout = 30)
+    {
+        var r = Run(new[] { "shell", $"su -c {Quote(cmd)}" }, timeout);
+        if (r.Contains("not found") || r.Contains("Permission denied") || r.Contains("inaccessible"))
+            r = Run(new[] { "shell", cmd }, timeout);
+        return r;
+    }
+
     public string Root() => Run(new[] { "root" }, 20);
+
+    public string Whoami() => Shell("id", 15).Trim();
+
+    // ---- 应用 ----
+
+    /// <summary>kind: "third" 第三方 / "system" 系统 / "all" 全部。</summary>
+    public List<string> ListPackages(string kind = "third")
+    {
+        var arg = kind switch { "third" => "-3", "system" => "-s", _ => "" };
+        var cmd = string.IsNullOrEmpty(arg) ? "pm list packages" : $"pm list packages {arg}";
+        var raw = Shell(cmd, 40);
+        return raw.Split('\n')
+            .Select(l => l.Trim())
+            .Where(l => l.StartsWith("package:"))
+            .Select(l => l.Substring("package:".Length).Trim())
+            .Where(l => l.Length > 0)
+            .OrderBy(l => l, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public string PackageVersion(string pkg)
+    {
+        try
+        {
+            var info = Shell($"dumpsys package {pkg}", 20);
+            foreach (var line in info.Split('\n'))
+            {
+                var t = line.Trim();
+                if (t.StartsWith("versionName=")) return t.Substring("versionName=".Length).Trim();
+            }
+        }
+        catch { }
+        return "";
+    }
+
+    public bool IsSystemPackage(string pkg)
+    {
+        try
+        {
+            var r = Shell($"pm path {pkg}", 15);
+            return r.Contains("/system/") || r.Contains("/product/") || r.Contains("/vendor/");
+        }
+        catch { return false; }
+    }
+
+    public string Install(string apkPath) => Run(new[] { "install", "-r", apkPath }, 180);
+
+    public string Uninstall(string pkg) => Run(new[] { "uninstall", pkg }, 60);
+
+    public string LaunchApp(string pkg) =>
+        Shell($"monkey -p {pkg} -c android.intent.category.LAUNCHER 1", 30);
+
+    public string ForceStop(string pkg) => Shell($"am force-stop {pkg}", 20);
+
+    public string ClearData(string pkg) => Shell($"pm clear {pkg}", 30);
+
+    public string SetEnabled(string pkg, bool enabled) =>
+        Shell($"pm {(enabled ? "enable" : "disable")} {pkg}", 20);
+
+    public string ExportApk(string pkg)
+    {
+        var pathOut = Shell($"pm path {pkg}", 15);
+        var line = pathOut.Split('\n').FirstOrDefault(l => l.StartsWith("package:"));
+        return line == null ? "" : line.Substring("package:".Length).Trim();
+    }
+
+    public bool PullFile(string remote, string local)
+    {
+        var r = Run(new[] { "pull", remote, local }, 300);
+        return r.Contains("1 file pulled") || r.Contains("pulled") && !r.Contains("error");
+    }
+
+    public string PushFile(string local, string remote) => Run(new[] { "push", local, remote }, 300);
+
+    // ---- 文件 ----
+
+    public List<RemoteEntry> Ls(string remotePath)
+    {
+        var list = new List<RemoteEntry>();
+        string raw;
+        try { raw = Shell($"ls -la {Quote(remotePath)}", 30); }
+        catch { return list; }
+
+        foreach (var line in raw.Split('\n'))
+        {
+            var t = line.TrimEnd();
+            if (t.Length < 10) continue;
+            if (t.StartsWith("total")) continue;
+            // 期望: -rw-r--r-- 1 root root 1234 2024-01-01 12:00 name
+            var parts = t.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 7) continue;
+            var perm = parts[0];
+            if (perm.Length < 10) continue;
+            if (perm[0] != '-' && perm[0] != 'd' && perm[0] != 'l') continue;
+            var name = string.Join(" ", parts.Skip(7));
+            if (name is "." or "..") continue;
+            list.Add(new RemoteEntry
+            {
+                Perm = perm,
+                Size = parts[4],
+                Date = parts.Length >= 8 ? $"{parts[5]} {parts[6]}" : "",
+                Name = name,
+                IsDir = perm[0] == 'd',
+            });
+        }
+        return list.OrderByDescending(e => e.IsDir).ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public string MkDir(string remotePath) => Shell($"mkdir -p {Quote(remotePath)}", 20);
+
+    public string RemoveRemote(string remotePath) => Shell($"rm -rf {Quote(remotePath)}", 60);
+
+    // ---- 截图 ----
 
     /// <summary>exec-out screencap -p 直读 PNG 二进制。</summary>
     public byte[] Screenshot()
     {
         if (!Ready) throw new InvalidOperationException("adb.exe 未找到");
         var cmd = Build(new[] { "exec-out", "screencap", "-p" });
-        using var p = new Process { StartInfo = MakeInfo(cmd) };
+        var psi = MakeInfo(cmd);
+        psi.StandardOutputEncoding = null; // 二进制流，不做文本解码
+        using var p = new Process { StartInfo = psi };
         p.Start();
         using var ms = new MemoryStream();
         p.StandardOutput.BaseStream.CopyTo(ms);
@@ -127,6 +278,8 @@ public sealed class AdbClient
         }
         return ((stdout ?? "") + (stderr ?? "")).Trim();
     }
+
+    private static string Quote(string s) => s.Contains(' ') ? $"'{s.Replace("'", "'\\''")}'" : s;
 
     private static string ArgString(IEnumerable<string> args) =>
         string.Join(" ", args.Select(a =>

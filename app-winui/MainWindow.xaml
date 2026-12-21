@@ -2,65 +2,149 @@
     x:Class="LabWinUI.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="android-lab 靶机控制台 · Emulator">
+    Title="AndroidLab 引擎工具箱">
 
-    <Grid Background="{ThemeResource AppWindowBackgroundBrush}" Padding="14,12" RowSpacing="10">
+    <Grid Background="{ThemeResource AppWindowBackgroundBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 标题 -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-            <Image x:Name="BrandIcon" Width="22" Height="22" />
-            <TextBlock Text="android-lab 靶机控制台 · Emulator" FontSize="16" FontWeight="SemiBold"
-                       Foreground="{ThemeResource AppPrimaryTextBrush}" VerticalAlignment="Center" />
-        </StackPanel>
+        <NavigationView
+            x:Name="Nav"
+            Grid.Row="0"
+            PaneDisplayMode="Left"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="False"
+            IsPaneOpen="True"
+            OpenPaneLength="212"
+            CompactPaneLength="48"
+            AlwaysShowHeader="False"
+            Background="{ThemeResource AppCardBackgroundBrush}"
+            SelectionChanged="OnNavSelectionChanged">
 
-        <!-- 状态行 -->
-        <TextBlock Grid.Row="1" x:Name="StateText" Text="未连接" FontSize="13"
-                   Foreground="{ThemeResource AppSecondaryTextBrush}" VerticalAlignment="Center" />
+            <NavigationView.PaneHeader>
+                <Grid Margin="2,12,0,14" ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Image x:Name="PaneLogo" Grid.Column="0" Width="26" Height="26"
+                           VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+                        <TextBlock Text="引擎工具箱" FontSize="13.5" FontWeight="SemiBold"
+                                   Foreground="{ThemeResource AppPrimaryTextBrush}" />
+                        <TextBlock x:Name="PaneVersion" Text="v1.0.0" FontSize="10.5"
+                                   Foreground="{ThemeResource AppTertiaryTextBrush}" />
+                    </StackPanel>
+                </Grid>
+            </NavigationView.PaneHeader>
 
-        <!-- 按钮行 -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
-            <Button x:Name="StartButton" Click="OnStart" Content="启动(带窗口)" />
-            <Button x:Name="StopButton" Click="OnStop" Content="停止" />
-            <Button x:Name="ConnectButton" Click="OnConnect" Content="连接" />
-            <Button x:Name="ShotButton" Click="OnShot" Content="截图" />
-            <Button x:Name="RefreshButton" Click="OnRefresh" Content="刷新" />
-        </StackPanel>
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="首页" Tag="home" IsSelected="True">
+                    <NavigationViewItem.Icon>
+                        <SymbolIcon Symbol="Home" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="实例" Tag="device">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE7F4;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItemSeparator />
+                <NavigationViewItem Content="应用管理" Tag="apps">
+                    <NavigationViewItem.Icon>
+                        <SymbolIcon Symbol="AllApps" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="文件" Tag="files">
+                    <NavigationViewItem.Icon>
+                        <SymbolIcon Symbol="Folder" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="终端" Tag="terminal">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE756;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="截图" Tag="shot">
+                    <NavigationViewItem.Icon>
+                        <SymbolIcon Symbol="Camera" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="镜像" Tag="images">
+                    <NavigationViewItem.Icon>
+                        <SymbolIcon Symbol="Library" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItemSeparator />
+                <NavigationViewItem Content="诊断" Tag="diag">
+                    <NavigationViewItem.Icon>
+                        <SymbolIcon Symbol="Repair" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="关于" Tag="about">
+                    <NavigationViewItem.Icon>
+                        <SymbolIcon Symbol="Help" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
 
-        <!-- 属性表 -->
-        <ScrollViewer Grid.Row="3" Height="170" VerticalScrollBarVisibility="Auto">
-            <ItemsControl x:Name="PropRows" />
-        </ScrollViewer>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
-        <!-- shell 命令行 -->
-        <Grid Grid.Row="4" ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBox x:Name="CommandBox" Grid.Column="0"
-                     PlaceholderText="shell 命令，例如 getprop ro.build.version.release"
-                     KeyDown="OnCommandKeyDown" />
-            <Button Grid.Column="1" Click="OnRunShell" Content="执行" />
-        </Grid>
+                <!-- 内容区顶栏 -->
+                <Grid Grid.Row="0" Padding="26,0,26,0" Height="52" ColumnSpacing="8"
+                      BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="0,0,0,1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-        <!-- 输出区 -->
-        <ScrollViewer Grid.Row="5">
-            <TextBox x:Name="OutputBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
-                     FontFamily="Consolas"
-                     Background="{ThemeResource AppPanelBackgroundBrush}"
-                     Foreground="{ThemeResource AppPrimaryTextBrush}" />
-        </ScrollViewer>
+                    <Button x:Name="ConnectButton" Grid.Column="1" Click="OnConnectEngine"
+                            VerticalAlignment="Center" Padding="14,6" CornerRadius="4">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE703;" FontSize="12" />
+                            <TextBlock x:Name="ConnectText" Text="连接引擎" FontSize="12.5" />
+                        </StackPanel>
+                    </Button>
 
-        <!-- 截图 -->
-        <Image Grid.Row="6" x:Name="ShotImage" MaxHeight="180" Stretch="Uniform" HorizontalAlignment="Center" />
+                    <Button Grid.Column="2" Click="OnRefreshClick" VerticalAlignment="Center"
+                            Padding="9,6" CornerRadius="4" ToolTipService.ToolTip="刷新状态">
+                        <FontIcon Glyph="&#xE72C;" FontSize="12" />
+                    </Button>
+                </Grid>
+
+                <Frame x:Name="ContentFrame" Grid.Row="1" Navigated="OnFrameNavigated" />
+            </Grid>
+        </NavigationView>
+
+        <!-- 底部状态栏 -->
+        <Border Grid.Row="1" Background="{ThemeResource AppStatusBarBrush}"
+                BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="0,1,0,0"
+                Padding="16,6">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Ellipse x:Name="StatusDot" Grid.Column="0" Width="8" Height="8"
+                         Fill="{ThemeResource AppDangerBrush}" VerticalAlignment="Center" />
+
+                <TextBlock x:Name="StatusText" Grid.Column="1" Text="引擎未连接，先点顶部「连接引擎」"
+                           FontSize="12" VerticalAlignment="Center"
+                           Foreground="{ThemeResource AppSecondaryTextBrush}" />
+
+                <TextBlock x:Name="StatusRight" Grid.Column="2" Text="" FontSize="12"
+                           VerticalAlignment="Center"
+                           Foreground="{ThemeResource AppTertiaryTextBrush}" />
+            </Grid>
+        </Border>
     </Grid>
 </Window>

@@ -1,0 +1,121 @@
+<Page
+    x:Class="LabWinUI.Pages.AppsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:LabWinUI.Pages"
+    Background="{ThemeResource AppCardBackgroundBrush}"
+    FontFamily="{StaticResource AppFont}">
+
+    <Page.Resources>
+        <Style x:Key="RowStyle" TargetType="ListViewItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Padding="26,16,26,10" Spacing="10">
+
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <TextBlock Text="应用管理" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Text="查看、启动、导出与卸载引擎内已安装应用" Style="{StaticResource AppCaptionStyle}"
+                           VerticalAlignment="Center" Margin="8,4,0,0" />
+            </StackPanel>
+
+            <!-- 过滤与主操作 -->
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="120" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <ComboBox x:Name="KindBox" Grid.Column="0" SelectedIndex="0" HorizontalAlignment="Stretch"
+                          SelectionChanged="OnKindChanged">
+                    <ComboBoxItem Content="第三方" />
+                    <ComboBoxItem Content="系统" />
+                    <ComboBoxItem Content="全部" />
+                </ComboBox>
+
+                <TextBox x:Name="FilterBox" Grid.Column="1" PlaceholderText="按包名过滤"
+                         TextChanged="OnFilterChanged" />
+
+                <Button Grid.Column="2" Content="刷新列表" Click="OnRefresh" Padding="14,6" CornerRadius="4" />
+                <Button Grid.Column="3" Click="OnInstallApk" Padding="14,6" CornerRadius="4">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        <TextBlock Text="安装 APK" FontSize="12.5" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <!-- 行内动作 -->
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Content="启动" Click="OnLaunch" Padding="12,5" CornerRadius="4" />
+                <Button Content="停止" Click="OnForceStop" Padding="12,5" CornerRadius="4" />
+                <Button Content="清除数据" Click="OnClearData" Padding="12,5" CornerRadius="4" />
+                <Button Content="禁用/启用" Click="OnToggleEnabled" Padding="12,5" CornerRadius="4" />
+                <Button Content="权限管理" Click="OnPermissions" Padding="12,5" CornerRadius="4" />
+                <Button Content="导出 APK" Click="OnExportApk" Padding="12,5" CornerRadius="4" />
+                <Button Content="卸载" Click="OnUninstall" Padding="12,5" CornerRadius="4"
+                        Foreground="{ThemeResource AppDangerBrush}" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- 表格 -->
+        <Grid Grid.Row="1" Margin="26,0,26,18" RowSpacing="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="{ThemeResource AppTableHeaderBrush}"
+                    BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1,1,1,0"
+                    CornerRadius="6,6,0,0" Padding="14,9">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="130" />
+                        <ColumnDefinition Width="80" />
+                        <ColumnDefinition Width="80" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="包名" Style="{StaticResource AppTableHeaderText}" />
+                    <TextBlock Grid.Column="1" Text="versionCode" Style="{StaticResource AppTableHeaderText}" />
+                    <TextBlock Grid.Column="2" Text="类型" Style="{StaticResource AppTableHeaderText}" />
+                    <TextBlock Grid.Column="3" Text="状态" Style="{StaticResource AppTableHeaderText}" />
+                </Grid>
+            </Border>
+
+            <ListView x:Name="AppList" Grid.Row="1" SelectionMode="Single"
+                      BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1,0,1,1"
+                      ItemContainerStyle="{StaticResource RowStyle}"
+                      SelectionChanged="OnSelectionChanged">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="local:PackageRow">
+                        <Grid Padding="14,7" ColumnSpacing="10"
+                              Background="{x:Bind RowBackground}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="80" />
+                                <ColumnDefinition Width="80" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{x:Bind Name}" Style="{StaticResource AppCellText}"
+                                       ToolTipService.ToolTip="{x:Bind Name}" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind Version}" Style="{StaticResource AppCellText}" />
+                            <TextBlock Grid.Column="2" Text="{x:Bind Kind}" Style="{StaticResource AppCellText}" />
+                            <TextBlock Grid.Column="3" Text="{x:Bind Status}" Style="{StaticResource AppCellText}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
+    </Grid>
+</Page>

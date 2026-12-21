@@ -1,0 +1,64 @@
+<Page
+    x:Class="LabWinUI.Pages.TerminalPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource AppCardBackgroundBrush}"
+    FontFamily="{StaticResource AppFont}">
+
+    <Grid Padding="26,16,26,18" RowSpacing="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Spacing="2">
+                <TextBlock Text="终端" FontSize="24" FontWeight="SemiBold" />
+                <TextBlock Text="直接在引擎里执行 adb shell 命令" Style="{StaticResource AppCaptionStyle}" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="清屏" Click="OnClear" Padding="14,5" CornerRadius="4"
+                    VerticalAlignment="Center" />
+        </Grid>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
+            <Button Content="getprop" FontSize="12" Padding="10,4" CornerRadius="4"
+                    Click="OnQuickGetprop" />
+            <Button Content="pm list packages -3" FontSize="12" Padding="10,4" CornerRadius="4"
+                    Click="OnQuickPm" />
+            <Button Content="df -h" FontSize="12" Padding="10,4" CornerRadius="4"
+                    Click="OnQuickDf" />
+            <Button Content="dumpsys battery" FontSize="12" Padding="10,4" CornerRadius="4"
+                    Click="OnQuickBattery" />
+            <CheckBox x:Name="SuBox" Content="以 root 执行（su -c）" FontSize="12" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <Border Grid.Row="2" Background="{ThemeResource AppPanelBackgroundBrush}"
+                BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1" CornerRadius="6">
+            <ScrollViewer x:Name="OutputScroll" Padding="14,10" VerticalScrollBarVisibility="Auto">
+                <TextBox x:Name="OutputBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                         FontFamily="Consolas" FontSize="12.5" BorderThickness="0"
+                         Background="Transparent" IsSpellCheckEnabled="False"
+                         Foreground="{ThemeResource AppPrimaryTextBrush}" />
+            </ScrollViewer>
+        </Border>
+
+        <Grid Grid.Row="3" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="$" FontFamily="Consolas" FontSize="14" VerticalAlignment="Center"
+                       Foreground="{ThemeResource AppSuccessBrush}" />
+            <TextBox x:Name="CommandBox" Grid.Column="1" FontFamily="Consolas" FontSize="13"
+                     PlaceholderText="输入命令，回车执行" KeyDown="OnCommandKeyDown" />
+            <Button Grid.Column="2" Content="执行" Click="OnRun" Padding="20,6" CornerRadius="4" />
+        </Grid>
+    </Grid>
+</Page>

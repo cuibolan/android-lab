@@ -1,11 +1,25 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace LabWinUI.Services;
 
+/// <summary>lab.json 里登记的一套系统镜像。</summary>
+public sealed class ImageEntry
+{
+    public string Key { get; set; } = "";
+    public int Api { get; set; }
+    public string Tag { get; set; } = "";
+    public string SysDir { get; set; } = "";
+    public bool ArmTranslation { get; set; }
+    public string Note { get; set; } = "";
+    public bool Exists => Directory.Exists(SysDir);
+    public string Label => $"{Key.ToUpperInvariant()} · API{Api}";
+}
+
 /// <summary>
-/// 读取 android-lab/config/lab.json 的 emulator 段。解包运行时从 BaseDirectory 向上
-/// 定位项目根；找不到再用绝对路径兜底。
+/// 读取 android-lab/config/lab.json。解包运行时从 BaseDirectory 向上定位项目根；
+/// 找不到再用绝对路径兜底。
 /// </summary>
 public sealed class LabConfig
 {
@@ -22,15 +36,21 @@ public sealed class LabConfig
     public string Host { get; } = "127.0.0.1";
     public string AdbSerial => $"{Host}:{AdbPort}";
 
+    public List<ImageEntry> Images { get; } = new();
+
+    public string AdbSerialForConsole => $"emulator-{ConsolePort}";
+    public string AvdDir => Path.Combine(SdkRoot, "avd", $"{Avd}.avd");
+    public string AvdConfigIni => Path.Combine(AvdDir, "config.ini");
+    public string SnapshotsDir => Path.Combine(AvdDir, "snapshots");
+    public string EmulatorExe => Path.Combine(SdkRoot, "emulator", "emulator.exe");
+    public string ConfigPath => Path.Combine(ProjectRoot, "config", "lab.json");
+
     private LabConfig(string projectRoot) => ProjectRoot = projectRoot;
 
     public static LabConfig Load()
     {
         var root = LocateProjectRoot();
-        var cfg = new LabConfig(root)
-        {
-            SdkRoot = Path.Combine(root, "sdk"),
-        };
+        var cfg = new LabConfig(root) { SdkRoot = Path.Combine(root, "sdk") };
 
         var jsonPath = Path.Combine(root, "config", "lab.json");
         try
@@ -57,7 +77,25 @@ public sealed class LabConfig
                     cfg.Gpu = GetStr(em, "gpu", cfg.Gpu);
                 }
 
-                // 优先 SDK 自带 platform-tools/adb.exe，回退 lab.json 配置的系统 adb。
+                if (el.TryGetProperty("images", out var imgs) && imgs.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var prop in imgs.EnumerateObject())
+                    {
+                        var v = prop.Value;
+                        cfg.Images.Add(new ImageEntry
+                        {
+                            Key = prop.Name,
+                            Api = GetInt(v, "api", 0),
+                            Tag = GetStr(v, "tag", ""),
+                            SysDir = GetStr(v, "sysdir", ""),
+                            ArmTranslation = v.TryGetProperty("arm_translation", out var at) &&
+                                             at.ValueKind == JsonValueKind.True,
+                            Note = GetStr(v, "note", ""),
+                        });
+                    }
+                    cfg.Images.Sort((x, y) => y.Api.CompareTo(x.Api));
+                }
+
                 var sdkAdb = Path.Combine(cfg.SdkRoot, "platform-tools", "adb.exe");
                 cfg.AdbExe = File.Exists(sdkAdb) ? sdkAdb : (sysAdb ?? "");
             }
@@ -68,6 +106,24 @@ public sealed class LabConfig
         }
 
         return cfg;
+    }
+
+    /// <summary>把 emulator.sysdir 写回 lab.json（切换镜像）。</summary>
+    public bool SaveSysDir(string newSysDir)
+    {
+        try
+        {
+            if (!File.Exists(ConfigPath)) return false;
+            var node = JsonNode.Parse(File.ReadAllText(ConfigPath));
+            if (node is not JsonObject root) return false;
+            if (root["emulator"] is not JsonObject em) return false;
+            em["sysdir"] = newSysDir;
+            File.WriteAllText(ConfigPath,
+                root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+            SysDir = newSysDir;
+            return true;
+        }
+        catch { return false; }
     }
 
     private static string LocateProjectRoot()

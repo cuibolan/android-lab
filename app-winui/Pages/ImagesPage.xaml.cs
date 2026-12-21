@@ -1,0 +1,173 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using LabWinUI.Services;
+
+namespace LabWinUI.Pages;
+
+public sealed partial class ImagesPage : Page
+{
+    private readonly AppState _state = AppState.Current;
+
+    public ImagesPage()
+    {
+        InitializeComponent();
+        Loaded += (_, _) => Render();
+    }
+
+    private void Render()
+    {
+        var res = Application.Current.Resources;
+        var cfg = _state.Cfg;
+        Cards.Children.Clear();
+
+        if (cfg.Images.Count == 0)
+        {
+            Cards.Children.Add(new TextBlock
+            {
+                Text = "lab.json 里没有 images 段，先按 lab.example.json 补上。",
+                Style = (Style)res["AppCaptionStyle"],
+            });
+            return;
+        }
+
+        string cur = (cfg.SysDir ?? "").Replace('\\', '/').TrimEnd('/');
+
+        foreach (var img in cfg.Images)
+        {
+            bool isCur = img.SysDir.Replace('\\', '/').TrimEnd('/')
+                .Equals(cur, StringComparison.OrdinalIgnoreCase);
+
+            var card = new Border
+            {
+                Background = (Brush)res[isCur ? "AppAccentSoftBrush" : "AppCardBackgroundBrush"],
+                BorderBrush = (Brush)res[isCur ? "AppAccentBrush" : "AppStrokeBrush"],
+                BorderThickness = new Thickness(isCur ? 1.5 : 1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(16, 14, 16, 14),
+            };
+
+            var grid = new Grid { ColumnSpacing = 14 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var icon = new Border
+            {
+                Width = 42,
+                Height = 42,
+                CornerRadius = new CornerRadius(8),
+                Background = (Brush)res[isCur ? "AppCardBackgroundBrush" : "AppAccentSoftBrush"],
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = img.Api > 0 ? img.Api.ToString() : "?",
+                    FontSize = 15,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    Foreground = (Brush)res["AppAccentBrush"],
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+            };
+            Grid.SetColumn(icon, 0);
+
+            var info = new StackPanel { Spacing = 4 };
+
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            head.Children.Add(new TextBlock
+            {
+                Text = img.Label,
+                FontSize = 15,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = (Brush)res["AppPrimaryTextBrush"],
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+
+            head.Children.Add(MakeBadge(
+                img.ArmTranslation ? "ARM 转译" : "无转译",
+                (Brush)res[img.ArmTranslation ? "AppSuccessBrush" : "AppWarnBrush"],
+                (Brush)res[img.ArmTranslation ? "AppSuccessSoftBrush" : "AppWarnSoftBrush"]));
+
+            if (isCur)
+                head.Children.Add(MakeBadge("当前", (Brush)res["AppAccentBrush"],
+                    (Brush)res["AppAccentSoftBrush"]));
+
+            if (!img.Exists)
+                head.Children.Add(MakeBadge("目录缺失", (Brush)res["AppDangerBrush"],
+                    (Brush)res["AppDangerSoftBrush"]));
+
+            info.Children.Add(head);
+
+            info.Children.Add(new TextBlock
+            {
+                Text = $"{img.Tag} · {img.Note}",
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = (Brush)res["AppSecondaryTextBrush"],
+            });
+
+            info.Children.Add(new TextBlock
+            {
+                Text = img.SysDir,
+                FontSize = 11.5,
+                FontFamily = new FontFamily("Consolas"),
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = (Brush)res["AppTertiaryTextBrush"],
+                IsTextSelectionEnabled = true,
+            });
+
+            Grid.SetColumn(info, 1);
+
+            var btn = new Button
+            {
+                Content = isCur ? "已启用" : "设为当前",
+                Padding = new Thickness(14, 5, 14, 5),
+                CornerRadius = new CornerRadius(4),
+                VerticalAlignment = VerticalAlignment.Center,
+                IsEnabled = !isCur && img.Exists,
+            };
+            btn.Click += (_, _) => SwitchTo(img);
+            Grid.SetColumn(btn, 2);
+
+            grid.Children.Add(icon);
+            grid.Children.Add(info);
+            grid.Children.Add(btn);
+            card.Child = grid;
+            Cards.Children.Add(card);
+        }
+    }
+
+    private static Border MakeBadge(string text, Brush fg, Brush bg) => new()
+    {
+        Background = bg,
+        BorderBrush = fg,
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(4),
+        Padding = new Thickness(6, 1, 6, 1),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = new TextBlock { Text = text, FontSize = 10.5, Foreground = fg },
+    };
+
+    private async void SwitchTo(ImageEntry img)
+    {
+        if (_state.EngineRunning)
+        {
+            App.MainWindow?.SetStatus("引擎正在运行，先停止再切镜像");
+            return;
+        }
+
+        bool saved = _state.Cfg.SaveSysDir(img.SysDir);
+        if (!saved)
+        {
+            App.MainWindow?.SetStatus("写 lab.json 失败");
+            return;
+        }
+
+        // 换镜像必须作废旧快照
+        await Task.Run(() => _state.Emu.ClearSnapshots());
+
+        _state.Reload();
+        Render();
+        App.MainWindow?.SetStatus($"已切到 {img.Label}，请到「实例」页冷启动（wipe）");
+    }
+}

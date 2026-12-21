@@ -1,0 +1,53 @@
+<Page
+    x:Class="LabWinUI.Pages.DevicePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource AppCardBackgroundBrush}"
+    FontFamily="{StaticResource AppFont}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="26,16,26,26" Spacing="14">
+
+            <StackPanel Spacing="2">
+                <TextBlock Text="实例" FontSize="24" FontWeight="SemiBold" />
+                <TextBlock x:Name="SubText" Text="单 AVD 生命周期控制"
+                           Style="{StaticResource AppCaptionStyle}" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Click="OnStartWindow" Padding="14,6" CornerRadius="4">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE768;" FontSize="12" />
+                        <TextBlock Text="启动（带窗口）" FontSize="12.5" />
+                    </StackPanel>
+                </Button>
+                <Button Click="OnStartHeadless" Content="启动（无头）" Padding="14,6" CornerRadius="4" />
+                <Button Click="OnWipe" Content="冷启动（wipe）" Padding="14,6" CornerRadius="4" />
+                <Button Click="OnStop" Content="停止" Padding="14,6" CornerRadius="4" />
+                <Button Click="OnClearSnapshots" Content="清空快照" Padding="14,6" CornerRadius="4"
+                        Foreground="{ThemeResource AppDangerBrush}" />
+                <Button Click="OnRefresh" Content="刷新" Padding="14,6" CornerRadius="4" />
+            </StackPanel>
+
+            <Border Style="{StaticResource AppCardStyle}" Padding="0">
+                <StackPanel>
+                    <Border Background="{ThemeResource AppTableHeaderBrush}" Padding="16,9"
+                            CornerRadius="8,8,0,0">
+                        <TextBlock Text="运行参数与设备属性" FontSize="12"
+                                   Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                    </Border>
+                    <ItemsControl x:Name="PropRows" Padding="16,6,16,12" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource AppCardStyle}">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="提示" FontSize="13" FontWeight="SemiBold" />
+                    <TextBlock Style="{StaticResource AppCaptionStyle}"
+                               Text="换镜像（镜像页）后必须用「冷启动（wipe）」；不 wipe 会因旧 userdata 的 APEX 不兼容卡在引导循环。启动约需 2 分钟。" />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>

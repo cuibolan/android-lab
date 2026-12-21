@@ -37,8 +37,9 @@ core/
   adb.py                    adb 命令封装（connect/root/su/shell/push/pull/shot）
   emulator.py               官方 Android Emulator 后端（AVD + sys-img 生命周期）
 app-winui/                  WinUI 3 桌面前端（C# / XAML，net9.0-windows10.0.19041.0）
-  Services/                 AdbClient / EmulatorBackend / LabConfig
-  MainWindow.xaml(.cs)      主窗口：状态 / 启停 / 连接 / 截图 / 属性表 / shell
+  Services/                 AdbClient / EmulatorBackend / LabConfig / AppState
+  Pages/                    九个页面：首页 / 实例 / 应用管理 / 文件 / 终端 / 截图 / 镜像 / 诊断 / 关于
+  MainWindow.xaml(.cs)      NavigationView 骨架：左侧导航 + 顶栏全局动作 + 底部状态栏
 runtime/
   task.py                   脚本任务注册、执行、日志
   scripts/                  镜像探针脚本（解包 system.img / 分区表 / ext4 结构）
@@ -72,7 +73,21 @@ dotnet build LabWinUI.csproj -c Debug -r win-x64
 # 产物：bin\Debug\net9.0-windows10.0.19041.0\win-x64\LabWinUI.exe
 ```
 
-前端只对接 Emulator 后端：状态行、启动/停止/连接/截图/刷新、系统属性表、shell 命令执行与输出。
+前端只对接 Emulator 后端，界面为左侧导航的九页工具箱：
+
+| 页面 | 能力 |
+|---|---|
+| 首页 | 连接状态横幅、Android 版本 / ABI / 内存三卡、启动引擎 / 切换镜像 / 诊断快捷入口 |
+| 实例 | 启动 · 停止 · 冷启动（wipe）· 清快照，AVD 属性表 |
+| 应用管理 | 第三方 / 系统 / 全部筛选，安装 APK、启动、停止、清除数据、禁用启用、导出 APK、卸载 |
+| 文件 | 目录浏览（可 Root）、推送 / 拉取 / 删除，双击进目录 |
+| 终端 | 直接跑 `adb shell`，可切 `su -c`，四个常用命令一键填 |
+| 截图 | 抓屏、复制到剪贴板、打开存档目录、预览 |
+| 镜像 | A14 / A13 两套镜像卡片，显示 ABI 与 ARM 转译状态，一键「设为当前」（写 lab.json 并清快照） |
+| 诊断 | 8 项彩色状态卡：emulator.exe / adb.exe / AVD 配置 / 镜像路径 / ARM 转译层 / 引擎进程 / adb 连接 / 端口 |
+| 关于 | 版本与运行时信息、仓库链接、构建时信息、第三方依赖致谢 |
+
+顶栏全局按钮「连接引擎」会在引擎未启动时带窗口拉起 AVD，再重试 `adb connect`；底部状态栏常驻设备串号、端口与连接灯。
 
 ## 🙏 致谢 ApkStart
 

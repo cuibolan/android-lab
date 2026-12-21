@@ -8,6 +8,9 @@ public partial class App : Application
     private Window? _window;
     private static readonly string LogFile = Path.Combine(AppContext.BaseDirectory, "startup.log");
 
+    /// <summary>主窗口引用，供页面做跨页跳转。</summary>
+    public static MainWindow? MainWindow { get; private set; }
+
     public App()
     {
         try
@@ -33,7 +36,8 @@ public partial class App : Application
     {
         try
         {
-            _window = new MainWindow();
+            MainWindow = new MainWindow();
+            _window = MainWindow;
             _window.Activate();
         }
         catch (Exception ex)

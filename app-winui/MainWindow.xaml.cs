@@ -1,200 +1,167 @@
 using System.IO;
-using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
-using Windows.Storage.Streams;
+using Microsoft.UI.Xaml.Navigation;
 using LabWinUI.Services;
 
 namespace LabWinUI;
 
 public sealed partial class MainWindow : Window
 {
-    private readonly LabConfig _cfg;
-    private readonly EmulatorBackend _emu;
-    private readonly AdbClient _adb;
+    private readonly AppState _state = AppState.Current;
     private DispatcherQueueTimer? _timer;
+    private bool _connecting;
 
     public MainWindow()
     {
         InitializeComponent();
 
-        _cfg = LabConfig.Load();
-        _emu = new EmulatorBackend(_cfg);
-        _adb = new AdbClient(_cfg.AdbExe, _cfg.Host, _cfg.AdbPort);
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(1360, 860));
 
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1000, 760));
-        _ = LoadBrandIcon();
+        _state.Reload();
+        _state.Updated += OnStateUpdated;
+
+        PaneVersion.Text = "v1.0.0";
+        _ = LoadLogoAsync();
+
+        // 调试用：LABWINUI_PAGE=apps/files/... 可直接打开指定页
+        var startTag = Environment.GetEnvironmentVariable("LABWINUI_PAGE") ?? "home";
+        GoTo(startTag);
         _ = InitAsync();
     }
 
     private async Task InitAsync()
     {
-        await RefreshAsync();
+        await _state.RefreshAsync();
         _timer = DispatcherQueue.CreateTimer();
-        _timer.Interval = TimeSpan.FromSeconds(5);
-        _timer.Tick += (_, _) => _ = RefreshAsync();
+        _timer.Interval = TimeSpan.FromSeconds(3);
+        _timer.Tick += (_, _) => _ = _state.RefreshAsync();
         _timer.Start();
     }
 
-    // ---- 状态采集 ----
+    // ---- 导航 ----
 
-    private async Task RefreshAsync()
+    private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        var (running, state, info) = await Task.Run(() =>
-        {
-            bool r = _emu.Running();
-            string s = _adb.State();
-            Dictionary<string, string>? d = s == "device" ? _adb.DeviceInfo() : null;
-            return (r, s, d);
-        });
-
-        StateText.Text = $"后端运行={running}  adb={state}  ({_cfg.Host}:{_cfg.AdbPort})";
-        FillRows(info);
+        if (args.SelectedItem is NavigationViewItem item && item.Tag is string tag)
+            NavigateTo(tag);
     }
 
-    private void FillRows(Dictionary<string, string>? info)
+    private void NavigateTo(string tag)
     {
-        PropRows.Items.Clear();
-        if (info == null) return;
-
-        var keyBrush = (Brush)Application.Current.Resources["AppSecondaryTextBrush"];
-        var valBrush = (Brush)Application.Current.Resources["AppPrimaryTextBrush"];
-
-        foreach (var kv in info)
+        var type = tag switch
         {
-            var grid = new Grid { ColumnSpacing = 12, Padding = new Thickness(0, 4, 0, 4) };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            "home" => typeof(Pages.HomePage),
+            "device" => typeof(Pages.DevicePage),
+            "apps" => typeof(Pages.AppsPage),
+            "files" => typeof(Pages.FilesPage),
+            "terminal" => typeof(Pages.TerminalPage),
+            "shot" => typeof(Pages.ShotPage),
+            "images" => typeof(Pages.ImagesPage),
+            "diag" => typeof(Pages.DiagPage),
+            "about" => typeof(Pages.AboutPage),
+            _ => typeof(Pages.HomePage),
+        };
+        if (ContentFrame.CurrentSourcePageType == type) return;
+        ContentFrame.Navigate(type);
+    }
 
-            var key = new TextBlock { Text = kv.Key, Foreground = keyBrush };
-            Grid.SetColumn(key, 0);
-            var val = new TextBlock { Text = kv.Value, Foreground = valBrush };
-            Grid.SetColumn(val, 1);
+    private void OnFrameNavigated(object sender, NavigationEventArgs e)
+    {
+        // 页面标题由各页面自己渲染（对齐参考界面的层级），顶栏只放全局动作。
+    }
 
-            grid.Children.Add(key);
-            grid.Children.Add(val);
-            PropRows.Items.Add(grid);
+    /// <summary>供页面内卡片点击跳转。</summary>
+    public void GoTo(string tag)
+    {
+        foreach (var obj in Nav.MenuItems)
+        {
+            if (obj is NavigationViewItem it && it.Tag is string t && t == tag)
+            {
+                Nav.SelectedItem = it;
+                break;
+            }
         }
+        NavigateTo(tag);
     }
 
-    // ---- 按钮动作 ----
-
-    private async void OnStart(object sender, RoutedEventArgs e)
+    /// <summary>供页面把提示写到状态栏。</summary>
+    public void SetStatus(string text)
     {
-        StartButton.IsEnabled = false;
-        Append($"启动 {_cfg.Avd}（带窗口）…");
+        StatusText.Text = text;
+    }
+
+    // ---- 连接引擎 ----
+
+    private async void OnConnectEngine(object sender, RoutedEventArgs e)
+    {
+        if (_connecting) return;
+        _connecting = true;
+        ConnectButton.IsEnabled = false;
         try
         {
-            int pid = await Task.Run(() => _emu.Start(headless: false));
-            Append($"已拉起，pid={pid}");
+            if (_state.Ready)
+            {
+                _state.Adb.Disconnect();
+                await _state.RefreshAsync();
+                return;
+            }
+
+            // 引擎没起来就先拉起来（带窗口，方便看开机）
+            if (!_state.EngineRunning && _state.Emu.EmulatorAvailable)
+            {
+                StatusText.Text = "正在启动引擎…";
+                StatusDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AppWarnBrush"];
+                await Task.Run(() => _state.Emu.Start(headless: false));
+            }
+
+            StatusText.Text = "正在连接 adb…";
+            for (int i = 0; i < 40 && !_state.Ready; i++)
+            {
+                await Task.Run(() => { try { _state.Adb.Connect(); } catch { } });
+                await _state.RefreshAsync();
+                if (_state.Ready) break;
+                await Task.Delay(1500);
+            }
         }
         catch (Exception ex)
         {
-            Append($"[错误] {ex.Message}");
+            StatusText.Text = "连接失败：" + ex.Message;
         }
         finally
         {
-            StartButton.IsEnabled = true;
+            _connecting = false;
+            ConnectButton.IsEnabled = true;
+            await _state.RefreshAsync();
         }
-        await RefreshAsync();
     }
 
-    private async void OnStop(object sender, RoutedEventArgs e)
-    {
-        await Task.Run(() => _emu.Stop());
-        Append("已停止");
-        await RefreshAsync();
-    }
+    private async void OnRefreshClick(object sender, RoutedEventArgs e) => await _state.RefreshAsync();
 
-    private async void OnConnect(object sender, RoutedEventArgs e)
-    {
-        var msg = await Task.Run(() => _adb.Connect());
-        Append(msg);
-        await RefreshAsync();
-    }
+    // ---- 状态栏 ----
 
-    private async void OnShot(object sender, RoutedEventArgs e)
+    private void OnStateUpdated()
     {
-        if (_adb.State() != "device")
+        DispatcherQueue.TryEnqueue(() =>
         {
-            Append("设备不在线，无法截图");
-            return;
-        }
-        try
-        {
-            byte[] png = await Task.Run(() => _adb.Screenshot());
-            if (png.Length == 0)
-            {
-                Append("截图结果为空");
-                return;
-            }
-            await LoadImageAsync(png);
-            var dir = Path.Combine(AppContext.BaseDirectory, "screenshots");
-            Directory.CreateDirectory(dir);
-            var path = Path.Combine(dir, $"shot_{DateTime.Now:yyyyMMdd_HHmmss}.png");
-            await File.WriteAllBytesAsync(path, png);
-            Append($"截图 -> {path}");
-        }
-        catch (Exception ex)
-        {
-            Append($"[截图错误] {ex.Message}");
-        }
+            bool ok = _state.Ready;
+            StatusDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
+                ok ? "AppSuccessBrush" : (_state.EngineRunning ? "AppWarnBrush" : "AppDangerBrush")];
+
+            StatusText.Text = ok
+                ? $"已连接 · {_state.Cfg.AdbSerial}"
+                : (_state.EngineRunning
+                    ? "引擎已启动但 adb 未连上，点「连接引擎」重试"
+                    : "引擎未连接，先点顶部「连接引擎」");
+
+            StatusRight.Text = $"{_state.Cfg.Avd} · console {_state.Cfg.ConsolePort} · adb {_state.Cfg.AdbPort}";
+            ConnectText.Text = ok ? "断开" : "连接引擎";
+        });
     }
 
-    private async void OnRefresh(object sender, RoutedEventArgs e) => await RefreshAsync();
-
-    // ---- shell ----
-
-    private void OnCommandKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key == Windows.System.VirtualKey.Enter)
-        {
-            e.Handled = true;
-            _ = RunShellAsync();
-        }
-    }
-
-    private async void OnRunShell(object sender, RoutedEventArgs e) => await RunShellAsync();
-
-    private async Task RunShellAsync()
-    {
-        var cmd = CommandBox.Text?.Trim() ?? "";
-        if (string.IsNullOrEmpty(cmd)) return;
-        Append($"$ {cmd}");
-        try
-        {
-            var res = await Task.Run(() => _adb.Shell(cmd, 60));
-            Append(res);
-        }
-        catch (Exception ex)
-        {
-            Append($"[错误] {ex.Message}");
-        }
-    }
-
-    // ---- 辅助 ----
-
-    private void Append(string text)
-    {
-        OutputBox.Text += text + "\n";
-        OutputBox.SelectionStart = OutputBox.Text.Length;
-    }
-
-    private async Task LoadImageAsync(byte[] png)
-    {
-        var stream = new InMemoryRandomAccessStream();
-        await stream.WriteAsync(png.AsBuffer());
-        stream.Seek(0);
-        var bmp = new BitmapImage();
-        await bmp.SetSourceAsync(stream);
-        ShotImage.Source = bmp;
-    }
-
-    private async Task LoadBrandIcon()
+    private async Task LoadLogoAsync()
     {
         try
         {
@@ -203,8 +170,8 @@ public sealed partial class MainWindow : Window
             using var fs = File.OpenRead(ico);
             var bmp = new BitmapImage();
             await bmp.SetSourceAsync(fs.AsRandomAccessStream());
-            BrandIcon.Source = bmp;
+            PaneLogo.Source = bmp;
         }
-        catch { /* 图标失败不影响主流程 */ }
+        catch { }
     }
 }
