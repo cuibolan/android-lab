@@ -4,7 +4,8 @@ emulator.exe 是 Google 提供的 QEMU 启动器；AVD 描述在 config.ini，im
 指向解压出的系统镜像目录。环境变量 ANDROID_SDK_ROOT / ANDROID_HOME /
 ANDROID_AVD_HOME 必须指向本后端 SDK root，否则 emulator 找不到 AVD。
 
-与 Androws / 裸 QEMU / VBox 并列，作为可替换后端。
+与 Androws / 裸 QEMU / VBox 相比，这是唯一保留（也是唯一还在维护）的后端：
+镜像官方、GMS 齐全、带 ARM 转译，缺点是 user 构建无 root。
 """
 from __future__ import annotations
 
@@ -57,6 +58,40 @@ class EmulatorBackend:
         env["ANDROID_AVD_HOME"] = str(self.sdk_root / "avd")
         return env
 
+    def _avd_dir(self) -> Path:
+        return self.sdk_root / "avd" / f"{self.avd}.avd"
+
+    def _sync_sysdir(self) -> bool:
+        """把 lab.json 的 sysdir 同步进 AVD 的 config.ini。
+
+        emulator.exe 只认 config.ini 里的 image.sysdir.1，不读 lab.json。
+        两边不一致时的表现是「配置明明改了，起来的还是旧镜像」，很容易误判成
+        镜像本身的问题（比如以为新镜像没带 ARM 转译）。返回是否发生了改写。
+        """
+        want = (self.sysdir or "").strip()
+        if not want:
+            return False
+        cfg_ini = self._avd_dir() / "config.ini"
+        if not cfg_ini.exists():
+            return False
+        target = want.replace("\\", "/").rstrip("/") + "/"
+        lines = cfg_ini.read_text(encoding="utf-8", errors="replace").splitlines()
+        changed = False
+        found = False
+        for i, line in enumerate(lines):
+            if line.strip().startswith("image.sysdir.1"):
+                found = True
+                cur = line.split("=", 1)[1].strip() if "=" in line else ""
+                if cur != target:
+                    lines[i] = f"image.sysdir.1={target}"
+                    changed = True
+        if not found:
+            lines.append(f"image.sysdir.1={target}")
+            changed = True
+        if changed:
+            cfg_ini.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return changed
+
     def version(self) -> str:
         if not self.available:
             return ""
@@ -105,6 +140,7 @@ class EmulatorBackend:
     def start(self, headless: bool = True, wipe: bool = False) -> tuple[int, str, str]:
         if not self.available:
             return 1, "", "emulator.exe 未找到（先准备 SDK root）"
+        flipped = self._sync_sysdir()
         logdir = self.sdk_root / "avd"
         logdir.mkdir(parents=True, exist_ok=True)
         out = open(logdir / f"{self.avd}.out.log", "ab")
@@ -114,7 +150,12 @@ class EmulatorBackend:
             cwd=str(self.sdk_root / "emulator"),
             env=self._env(), stdout=out, stderr=err,
         )
-        return 0, f"pid={proc.pid}", ""
+        note = f"pid={proc.pid}"
+        if flipped:
+            # 换了镜像目录：旧 userdata/快照与新镜像的 APEX 不兼容，不带 -wipe-data
+            # 可能一直卡在引导循环。这里只提示，是否真擦由调用方决定。
+            note += "（已同步 image.sysdir.1，换镜像后首次启动建议加 --wipe）"
+        return 0, note, ""
 
     def running(self) -> bool:
         proc = subprocess.run(

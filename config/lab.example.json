@@ -1,68 +1,33 @@
 {
   "_note": "复制为 config/lab.json 后按本机实际路径填写。lab.json 已被 .gitignore 忽略，不入库。",
-  "qemu": {
-    "home": "<QEMU 安装目录，如 D:\\Program Files\\qemu>",
-    "system": "qemu-system-x86_64.exe",
-    "img": "qemu-img.exe",
-    "accel": "whpx"
-  },
   "adb": {
     "exe": "<platform-tools\\adb.exe 绝对路径>"
-  },
-  "wsa": {
-    "host": "127.0.0.1",
-    "port": 58526,
-    "client": "<WsaClient.exe 绝对路径>",
-    "settings_deeplink": "wsa-client://developer-settings",
-    "package": "MicrosoftCorporationII.WindowsSubsystemForAndroid_8wekyb3d8bbwe"
-  },
-  "androws": {
-    "host": "127.0.0.1",
-    "port": 5555,
-    "serial": "127.0.0.1:5555",
-    "launcher": "<AndrowsLauncher.exe 绝对路径>",
-    "launch_args": ["--from", "4", "--launch-proc-name", "AndrowsStore.exe"],
-    "processes": ["Androws.exe", "AndrowsVm.exe", "AndrowsSvr.exe", "ginkgo.exe"],
-    "adb_exe": "<Androws 自带 adb.exe 绝对路径>",
-    "note": "Android 13 x86_64 + ARM 转译, Magisk 31.1 root"
-  },
-  "vbox": {
-    "manage": "<VBoxManage.exe 绝对路径>",
-    "manage_alt": "<备用 VBoxManage.exe 路径>",
-    "vm_dir": "<VBox 虚拟机数据目录>",
-    "iso": "<Android-x86 ISO 绝对路径>",
-    "default_mem_mb": 2048,
-    "default_cpus": 2,
-    "default_disk_gb": 16,
-    "adb_port": 5556,
-    "guest_adb_port": 5555,
-    "ostype": "Linux_64"
   },
   "emulator": {
     "sdk_root": "<android-lab\\sdk 目录绝对路径>",
     "avd": "lab1",
     "console_port": 5560,
     "adb_port": 5561,
-    "sysdir": "<系统镜像 sys-img 目录绝对路径>",
+    "sysdir": "<当前要跑的系统镜像目录，如 images\\sysimg-34-r14\\x86_64>",
     "memory_mb": 2048,
     "cpus": 2,
     "gpu": "swangle",
-    "note": "官方 Android Emulator + Android 13 Play x86_64 (API33)"
+    "note": "官方 Android Emulator。sysdir 会在每次 start 时同步进 AVD 的 config.ini；换镜像必须删 snapshots 并 --wipe"
   },
-  "default": {
-    "memory_mb": 3072,
-    "cpus": 4,
-    "disk_gb": 10,
-    "adb_port": 5555,
-    "arch": "x86_64"
-  },
-  "image": {
-    "name": "<镜像文件名>",
-    "path": "<镜像绝对路径>",
-    "sha1": "",
-    "sha1_verified": false,
-    "size_mb": 0,
-    "arch": "x86_64",
-    "android": "9"
+  "images": {
+    "a14": {
+      "api": 34,
+      "tag": "google_apis_playstore",
+      "sysdir": "<images\\sysimg-34-r14\\x86_64 绝对路径>",
+      "arm_translation": true,
+      "note": "带 ARM 转译（libndk_translation.so），可装 ARM-only APK"
+    },
+    "a13": {
+      "api": 33,
+      "tag": "google_apis_playstore",
+      "sysdir": "<images\\sysimg-33-r09\\x86_64 绝对路径>",
+      "arm_translation": false,
+      "note": "对照镜像，abilist 只有 x86_64"
+    }
   }
 }
