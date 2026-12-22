@@ -47,29 +47,38 @@
 
 ## 5 分钟跑起来
 
-**0. 前置**：Windows 10/11 x64；自备 Android SDK 里的 `emulator` 与 `platform-tools`（装 Android Studio，或用 `cmdline-tools` 的 `sdkmanager` 拉 `emulator` `platform-tools`）。
+**0. 前置**：Windows 10/11 x64。SDK 里的 `emulator` 与 `platform-tools` 可以交给下一条命自己拉，也可以直接用你已装 Android Studio 的那份。
 
 **1. 拿代码**
 
 ```powershell
 git clone https://github.com/cuibolan/android-lab
 cd android-lab
+copy config\lab.example.json config\lab.json
 ```
 
-**2. 写配置**
+**2. 拉 SDK 组件**（可选，已装 Android Studio 就跳过）
 
 ```powershell
-copy config\lab.example.json config\lab.json
-notepad config\lab.json   # 填 sdk_root 与 adb.exe 的真实路径
+python cli.py emu fetch-sdk          # 有 Java 走 sdkmanager，没有就直下 zip
+python cli.py emu fetch-sdk --direct # 强制直下：emulator + platform-tools 两个 zip，不需要 JDK
 ```
 
-**3. 拉镜像**（约 3 GB，直连 `dl.google.com`，部分网络需要代理）
+`sdkmanager` 路线会自动 `--licenses` 全接受，再 `install emulator platform-tools`，产物落进项目的 `sdk/`，完全不碰你系统里的 Android Studio 环境。
+
+**3. 改配置**
+
+```powershell
+notepad config\lab.json   # 只改 sdk_root 与 adb.exe 两处路径
+```
+
+**4. 拉镜像**（约 3 GB，直连 `dl.google.com`，部分网络需要代理）
 
 ```powershell
 python cli.py emu provision a14 --set
 ```
 
-**4. 开起来**
+**5. 开起来**
 
 ```powershell
 python cli.py doctor          # 体检：工具、AVD、镜像、端口
@@ -95,6 +104,7 @@ python cli.py emu start --gui --wipe
 | 命令 | 作用 |
 |---|---|
 | `python cli.py doctor` | 环境、AVD、镜像、端口一体诊断 |
+| `python cli.py emu fetch-sdk [--direct\|--sdkmanager] [--dry-run]` | 拉 emulator + platform-tools 到项目 sdk/ |
 | `python cli.py emu provision <key> [--set] [--all] [--dry-run]` | 下载并解压官方 sys-img |
 | `python cli.py emu status` | 后端与 adb 状态 |
 | `python cli.py emu start [--gui] [--wipe]` | 启动 AVD（默认无头） |
@@ -112,6 +122,7 @@ core/
   adb.py                    adb 封装（connect/root/su/shell/push/pull/shot）
   emulator.py               官方 Emulator 后端（AVD 生命周期 + sysdir 同步）
   images.py                 sys-img 直链推断、下载、解压、build.prop 校验
+  sdk.py                    emulator / platform-tools 获取（sdkmanager 或直下 zip）
 app-winui/                  WinUI 3 桌面前端（C# / XAML，net9.0-windows10.0.19041.0）
   Services/                 AdbClient / EmulatorBackend / LabConfig / AppState
   Pages/                    九页：首页 / 实例 / 应用管理 / 文件 / 终端 / 截图 / 镜像 / 诊断 / 关于
@@ -157,3 +168,4 @@ ApkStart 是 Windows 上的安卓应用运行器，基于 Google Android Emulato
 - **不分发第三方产物**：Android / Google APIs / Google Play 系统镜像、`emulator`、`platform-tools` 都是 Google 的产物，由使用者自行下载、受其条款约束，仓库里没有任何二进制。
 - **商标**：Android 机器人形象是 Google LLC 的商标，本项目图标为原创绘制，与 Google 无隶属或背书关系。
 - **用途**：仅供本机测试、开发与学习，不支持绕过应用风控、反作弊或版权保护。
+- **许可**：`fetch-sdk` 的 `sdkmanager` 路线会自动接受 Google SDK 的 license（`--licenses` 全 y）。执行该命令即视为你同意对应条款；不想授权就用 `--direct`，它只下载两个 zip，不签署任何东西。

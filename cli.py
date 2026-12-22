@@ -23,8 +23,9 @@ import sys
 from pathlib import Path
 
 from core import images as imagelib
+from core import sdk as sdklib
 from core.adb import AdbClient
-from core.config import CONFIG_FILE, IMAGES_DIR, load_config
+from core.config import CONFIG_FILE, IMAGES_DIR, ROOT, load_config
 from core.emulator import EmulatorBackend
 
 
@@ -159,6 +160,29 @@ def _write_sysdir(value: str) -> None:
     )
 
 
+def cmd_emu_fetch_sdk(args: argparse.Namespace) -> None:
+    """下载 emulator 与 platform-tools 到本项目 sdk/，可走 sdkmanager 或直下 zip。"""
+    cfg = load_config()
+    sdk_root = Path(args.sdk_root) if args.sdk_root else Path(
+        cfg.emulator.get("sdk_root") or ROOT / "sdk"
+    )
+    mode = "direct" if args.direct else ("sdkmanager" if args.sdkmanager else "auto")
+    print("== Android SDK 组件 ==")
+    try:
+        sdklib.fetch(
+            sdk_root,
+            mode=mode,
+            force=args.force,
+            cmdline_build=args.cmdline_build,
+            dry_run=args.dry_run,
+        )
+    except RuntimeError as e:
+        print(f"  [失败] {e}")
+        sys.exit(1)
+    if not args.dry_run:
+        print("\n下一步：python cli.py emu provision a14 --set    # 拉系统镜像并设为当前")
+
+
 def cmd_emu_provision(args: argparse.Namespace) -> None:
     """按 lab.json 的登记下载并解压官方 sys-img。"""
     cfg = load_config()
@@ -245,6 +269,16 @@ def build_parser() -> argparse.ArgumentParser:
     emprov.add_argument("--dry-run", action="store_true", help="只打印下载直链，不落地")
     emprov.add_argument("--force", action="store_true", help="已存在也重下/重解")
     emprov.add_argument("--set", action="store_true", help="完成后写入 lab.json 的 emulator.sysdir")
+
+    emsdk = _em("fetch-sdk", cmd_emu_fetch_sdk, "下载 emulator 与 platform-tools")
+    emsdk.add_argument("--sdk-root", help="目标 SDK root，默认取 lab.json 的 emulator.sdk_root")
+    grp = emsdk.add_mutually_exclusive_group()
+    grp.add_argument("--sdkmanager", action="store_true", help="走 cmdline-tools + sdkmanager（需 Java）")
+    grp.add_argument("--direct", action="store_true", help="直接下官方 zip（不需 Java）")
+    emsdk.add_argument("--cmdline-build", default=sdklib.CMDLINE_TOOLS_BUILD,
+                       help=f"cmdline-tools 的 build 号，默认 {sdklib.CMDLINE_TOOLS_BUILD}")
+    emsdk.add_argument("--force", action="store_true", help="已存在也重装")
+    emsdk.add_argument("--dry-run", action="store_true", help="只打印将要下载的东西")
 
     return p
 
