@@ -32,3 +32,6 @@ jobs:
         run: |
           if (-not (Test-Path config\lab.json)) { Copy-Item config\lab.example.json config\lab.json }
           python cli.py emu provision --all --dry-run
+
+      - name: 解析 SDK 直链（验证 repository2-3.xml 结构没被改）
+        run: python cli.py emu fetch-sdk --direct --dry-run
