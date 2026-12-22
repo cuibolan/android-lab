@@ -43,9 +43,10 @@ jobs:
           body: |
             Windows x64 免安装包：解压后直接运行 `LabWinUI.exe`（自带 .NET 与 Windows App SDK 运行时）。
 
-            首次使用还需要两样外部资源，仓库不内置：
+            首次使用还需要两样外部资源，仓库不内置（Google 产物由使用者自行下载、受其条款约束）：
 
-            1. Android SDK 的 `emulator` 与 `platform-tools`（本项目只调用，不重分发）
+            1. Android SDK 的 `emulator` 与 `platform-tools`：`python cli.py emu fetch-sdk`（自动接受 license；检测不到 Java 时直下 zip，不需要 JDK）
             2. 系统镜像：`python cli.py emu provision a14 --set` 自动下载解压
 
+            AVD 不用手动建：第一次 `emu start` 会按 `config/avd` 模板自动生成。
             命令行用户也可以完全跳过 GUI，只用 `python cli.py`。
