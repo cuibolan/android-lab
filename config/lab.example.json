@@ -17,6 +17,7 @@
   "images": {
     "a14": {
       "api": 34,
+      "rev": 14,
       "tag": "google_apis_playstore",
       "sysdir": "<images\\sysimg-34-r14\\x86_64 绝对路径>",
       "arm_translation": true,
@@ -24,6 +25,7 @@
     },
     "a13": {
       "api": 33,
+      "rev": 9,
       "tag": "google_apis_playstore",
       "sysdir": "<images\\sysimg-33-r09\\x86_64 绝对路径>",
       "arm_translation": false,

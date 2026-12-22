@@ -22,8 +22,9 @@ import argparse
 import sys
 from pathlib import Path
 
+from core import images as imagelib
 from core.adb import AdbClient
-from core.config import load_config
+from core.config import CONFIG_FILE, IMAGES_DIR, load_config
 from core.emulator import EmulatorBackend
 
 
@@ -147,6 +148,64 @@ def cmd_emu_shot(args: argparse.Namespace) -> None:
     print(f"截图 -> {path} (rc={rc})")
 
 
+def _write_sysdir(value: str) -> None:
+    """把 emulator.sysdir 写回 lab.json，保持缩进与中文不转义。"""
+    import json
+
+    data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    data.setdefault("emulator", {})["sysdir"] = value
+    CONFIG_FILE.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def cmd_emu_provision(args: argparse.Namespace) -> None:
+    """按 lab.json 的登记下载并解压官方 sys-img。"""
+    cfg = load_config()
+    if args.all:
+        keys = list(cfg.images)
+        if not keys:
+            print("lab.json 的 images 段是空的，没有可拉取的镜像")
+            return
+    elif args.key:
+        keys = [args.key]
+    else:
+        print(f"用法：emu provision <key> | --all    现有镜像：{', '.join(cfg.images)}")
+        sys.exit(2)
+
+    for key in keys:
+        try:
+            info = imagelib.resolve(cfg, key)
+        except (KeyError, ValueError) as e:
+            print(f"[{key}] {e}")
+            continue
+        print(f"== {key}  API{info['api']} r{info['rev']:02d}  {info['tag']} ==")
+        print(f"   sysdir {info['sysdir']}")
+        if info["sysdir"].exists() and not args.force:
+            print(f"   已就绪：{imagelib.describe(info['sysdir'])}")
+            if args.set:
+                _write_sysdir(str(info["sysdir"]))
+                print(f"   已写入 lab.json：emulator.sysdir -> {info['sysdir']}")
+                print("   换镜像后首次启动请擦数据：python cli.py emu start --gui --wipe")
+            continue
+        if args.dry_run:
+            print(f"   [dry-run] {info['url']}")
+            continue
+        try:
+            zip_path = IMAGES_DIR / f"sysimg-{info['api']}-r{info['rev']}.zip"
+            imagelib.download(info["url"], zip_path, force=args.force)
+            imagelib.extract(zip_path, info["dest"], force=args.force)
+            print(f"   已就绪：{imagelib.describe(info['sysdir'])}")
+        except RuntimeError as e:
+            print(f"   [失败] {e}")
+            continue
+        print(f"   压缩包保留在 {zip_path}（约 {zip_path.stat().st_size / 1048576:.0f} MB，可删）")
+        if args.set:
+            _write_sysdir(str(info["sysdir"]))
+            print(f"   已写入 lab.json：emulator.sysdir -> {info['sysdir']}")
+            print("   换镜像后首次启动请擦数据：python cli.py emu start --gui --wipe")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="android-lab", description="自研安卓靶机控制层")
     sub = p.add_subparsers(dest="command", required=True)
@@ -179,6 +238,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     emshot = _em("shot", cmd_emu_shot, "截屏")
     emshot.add_argument("out")
+
+    emprov = _em("provision", cmd_emu_provision, "下载并解压官方 sys-img（首次必做）")
+    emprov.add_argument("key", nargs="?", help="lab.json 里 images 的键，如 a14 / a13")
+    emprov.add_argument("--all", action="store_true", help="拉取 images 里登记的全部镜像")
+    emprov.add_argument("--dry-run", action="store_true", help="只打印下载直链，不落地")
+    emprov.add_argument("--force", action="store_true", help="已存在也重下/重解")
+    emprov.add_argument("--set", action="store_true", help="完成后写入 lab.json 的 emulator.sysdir")
 
     return p
 

@@ -1,0 +1,51 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: 自包含发布（WinUI + WindowsAppSDK 运行时随包）
+        run: >
+          dotnet publish app-winui/LabWinUI.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=false
+          -o dist/LabWinUI
+
+      - name: 打包 zip
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if (-not $tag.StartsWith('v')) { $tag = 'v1.0.0' }
+          $zip = "android-lab-$tag-win-x64.zip"
+          Compress-Archive -Path dist/LabWinUI/* -DestinationPath $zip -CompressionLevel Optimal
+          "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-Item $zip | Select-Object Name, Length
+
+      - name: 附到 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ZIP }}
+          generate_release_notes: true
+          body: |
+            Windows x64 免安装包：解压后直接运行 `LabWinUI.exe`（自带 .NET 与 Windows App SDK 运行时）。
+
+            首次使用还需要两样外部资源，仓库不内置：
+
+            1. Android SDK 的 `emulator` 与 `platform-tools`（本项目只调用，不重分发）
+            2. 系统镜像：`python cli.py emu provision a14 --set` 自动下载解压
+
+            命令行用户也可以完全跳过 GUI，只用 `python cli.py`。

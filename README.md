@@ -1,127 +1,155 @@
-# android-lab
+# AndroidLab 引擎工具箱
 
-自研安卓靶机控制层 + 桌面前端。控制层只做 adb 封装与 AVD 生命周期（Python 标准库，零第三方依赖）；前端是 WinUI 3 控制台，直连 `adb.exe` / `emulator.exe`。
+**Windows 上的安卓实验台。** 一个零依赖的 Python 控制层 + 一个 WinUI 3 工具箱，把官方 Android Emulator 包成能天天用的靶机：起停、快照、装 APK、传文件、跑 shell、切镜像、一键截图，全部有 GUI，也全部有 CLI。
 
-> 定位：给自己折腾 root、自动化脚本用的天天可用靶机，不做应用商店式图形壳。
+[![ci](https://github.com/cuibolan/android-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/cuibolan/android-lab/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/cuibolan/android-lab?include_prereleases&sort=semver)](https://github.com/cuibolan/android-lab/releases)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**后端只有官方 Android Emulator**（AVD + Google sys-img）。镜像维护两套：Android 14 带 ARM 转译，日常用；Android 13 无转译，留作对照。
+<sub>AndroidLab is a Windows Android lab console: a dependency-free Python control layer plus a WinUI 3 toolbox wrapping the official Android Emulator. GUI and CLI share the same backend. Windows x64 only.</sub>
 
-## 镜像
+**[下载免安装包](https://github.com/cuibolan/android-lab/releases/latest)**（解压即用，自带 .NET 9 与 Windows App SDK 运行时） · [5 分钟跑起来](#5-分钟跑起来) · [命令行](#命令行)
 
-| key | API | tag | ARM 转译 | 说明 |
+![首页](docs/screenshots/home.jpg)
+
+## 这是什么
+
+- **给自己的靶机**：折腾 root、跑自动化脚本、验证 APK 兼容性，而不是给小白用的应用商店壳。
+- **只维护一个后端**：官方 `emulator.exe` + Google `sys-img`。QEMU 裸跑、VirtualBox、WSA、厂商方案都试过，见[已知坑](#已知坑)，最后都不如官方这套省心。
+- **镜像只留两套**，一用一对照：
+
+| key | API | tag | ARM 转译 | 用途 |
 |---|---|---|---|---|
-| `a14` | 34 | `google_apis_playstore` r14 | ✅ `libndk_translation.so`<br>`abilist=x86_64,arm64-v8a` | 默认工作镜像，能直接装 ARM-only APK |
+| `a14` | 34 | `google_apis_playstore` r14 | ✅ `libndk_translation.so`<br>`abilist=x86_64,arm64-v8a` | 默认工作镜像，可直接装 ARM-only APK |
 | `a13` | 33 | `google_apis_playstore` r09 | ❌ `abilist=x86_64`<br>镜像内 `native.bridge=0` | 对照镜像，跑不了 ARM-only 应用 |
 
-切换镜像：
+## 这不是
+
+- 不是 BlueStacks / MuMu 那类面向游戏玩家的模拟器，没有多开管理、键位映射、防检测。
+- **不分发**任何镜像、`system.img`、GApps、`libndk_translation.so`。仓库只有代码，镜像由 `emu provision` 从 Google 官方源下载，落在本机 `images/`（已 gitignore）。
+- 不提供绕过应用风控/反作弊的能力。
+
+## 界面
+
+工具箱式九页，左侧导航 + 顶栏「连接引擎」+ 底部状态栏（设备串号、端口、连接灯）。
+
+| 应用管理 | 镜像 |
+|---|---|
+| ![应用管理](docs/screenshots/apps.jpg) | ![镜像](docs/screenshots/images.jpg) |
+| 第三方/系统筛选、安装 APK、启停、清数据、禁用启用、导出 APK、卸载 | A14/A13 卡片，显示 ABI 与转译状态，一键「设为当前」并清快照 |
+
+| 诊断 | 关于 |
+|---|---|
+| ![诊断](docs/screenshots/diag.jpg) | ![关于](docs/screenshots/about.jpg) |
+| 8 项彩色状态卡：emulator / adb / AVD 配置 / 镜像路径 / ARM 转译 / 引擎进程 / adb 连接 / 端口 | 版本与运行时信息、构建时信息、第三方依赖致谢 |
+
+其余四页：**实例**（启停、wipe、清快照）、**文件**（浏览/推送/拉取/删除，可 Root）、**终端**（直跑 `adb shell`，可切 `su -c`）、**截图**（抓屏、复制、预览）。
+
+## 5 分钟跑起来
+
+**0. 前置**：Windows 10/11 x64；自备 Android SDK 里的 `emulator` 与 `platform-tools`（装 Android Studio，或用 `cmdline-tools` 的 `sdkmanager` 拉 `emulator` `platform-tools`）。
+
+**1. 拿代码**
 
 ```powershell
-# 1. 先停
+git clone https://github.com/cuibolan/android-lab
+cd android-lab
+```
+
+**2. 写配置**
+
+```powershell
+copy config\lab.example.json config\lab.json
+notepad config\lab.json   # 填 sdk_root 与 adb.exe 的真实路径
+```
+
+**3. 拉镜像**（约 3 GB，直连 `dl.google.com`，部分网络需要代理）
+
+```powershell
+python cli.py emu provision a14 --set
+```
+
+**4. 开起来**
+
+```powershell
+python cli.py doctor          # 体检：工具、AVD、镜像、端口
+python cli.py emu start --gui # 首次建议加 --wipe
+python cli.py emu info        # 看 abilist 是不是 x86_64,arm64-v8a
+```
+
+**或者只用 GUI**：下载 [Release 免安装包](https://github.com/cuibolan/android-lab/releases/latest)，解压运行 `LabWinUI.exe`，点顶栏「连接引擎」。
+
+## 切换镜像
+
+```powershell
 python cli.py emu stop
-# 2. 改 config/lab.json 的 emulator.sysdir 指向另一套
-# 3. 删旧快照（换镜像必须删，否则会从旧快照恢复，新镜像等于没换）
-Remove-Item sdk\avd\lab1.avd\snapshots -Recurse -Force
-# 4. 冷启动
+python cli.py emu provision a13 --set        # 写 lab.json 的 emulator.sysdir
+Remove-Item sdk\avd\lab1.avd\snapshots -Recurse -Force   # 换镜像必须删快照
 python cli.py emu start --gui --wipe
 ```
 
-`emulator.exe` 只认 AVD `config.ini` 里的 `image.sysdir.1`，不读 `lab.json`。控制层每次 `start` 会先把 `lab.json` 的值同步进 `config.ini`，两边不一致时会在输出里提示。
+`emulator.exe` 只认 AVD `config.ini` 里的 `image.sysdir.1`，不读 `lab.json`。控制层每次 `start` 会先同步，两边不一致时输出里会提示。
+
+## 命令行
+
+| 命令 | 作用 |
+|---|---|
+| `python cli.py doctor` | 环境、AVD、镜像、端口一体诊断 |
+| `python cli.py emu provision <key> [--set] [--all] [--dry-run]` | 下载并解压官方 sys-img |
+| `python cli.py emu status` | 后端与 adb 状态 |
+| `python cli.py emu start [--gui] [--wipe]` | 启动 AVD（默认无头） |
+| `python cli.py emu stop` | 停止（先 `emu kill`，再 taskkill 兜底） |
+| `python cli.py emu connect` / `info` | `adb connect` / 读系统属性 |
+| `python cli.py emu shell <cmd>` / `su <cmd>` | 实例内执行 |
+| `python cli.py emu shot <out.png>` | 截屏 |
 
 ## 目录结构
 
 ```
-cli.py                      命令行入口（Python 标准库，无第三方依赖）
-gui.py                      早期 Tkinter 控制台（已被 app-winui 取代，保留参考）
+cli.py                      命令行入口（Python 标准库，零第三方依赖）
 core/
   config.py                 读取 lab.json，路径与工具定位
-  adb.py                    adb 命令封装（connect/root/su/shell/push/pull/shot）
-  emulator.py               官方 Android Emulator 后端（AVD + sys-img 生命周期）
+  adb.py                    adb 封装（connect/root/su/shell/push/pull/shot）
+  emulator.py               官方 Emulator 后端（AVD 生命周期 + sysdir 同步）
+  images.py                 sys-img 直链推断、下载、解压、build.prop 校验
 app-winui/                  WinUI 3 桌面前端（C# / XAML，net9.0-windows10.0.19041.0）
   Services/                 AdbClient / EmulatorBackend / LabConfig / AppState
-  Pages/                    九个页面：首页 / 实例 / 应用管理 / 文件 / 终端 / 截图 / 镜像 / 诊断 / 关于
-  MainWindow.xaml(.cs)      NavigationView 骨架：左侧导航 + 顶栏全局动作 + 底部状态栏
-runtime/
-  task.py                   脚本任务注册、执行、日志
-  scripts/                  镜像探针脚本（解包 system.img / 分区表 / ext4 结构）
-sdk/                        SDK root（emulator + platform-tools + avd，不入库）
-images/                     两套解压后的系统镜像（不入库）
-config/lab.example.json     配置模板（复制为 lab.json 后按本机路径填写；lab.json 不入库）
-docs/                       排查与参考项目笔记
+  Pages/                    九页：首页 / 实例 / 应用管理 / 文件 / 终端 / 截图 / 镜像 / 诊断 / 关于
+  MainWindow.xaml(.cs)      NavigationView 骨架 + 顶栏 + 状态栏
+runtime/                    脚本任务与探针脚本
+sdk/                        SDK root（不入库）
+images/                     解压后的系统镜像（不入库）
+config/lab.example.json     配置模板（复制为 lab.json；lab.json 不入库）
+docs/                       排查笔记、截图、ApkStart 源码对照
 ```
 
-## 快速上手
-
-```powershell
-# 环境、AVD、镜像、端口一把梭
-python cli.py doctor
-
-python cli.py emu status
-python cli.py emu start --gui            # 带窗口；不加 --gui 为无头，适合自动化
-python cli.py emu start --gui --wipe     # 擦除用户数据冷启动
-python cli.py emu connect
-python cli.py emu info
-python cli.py emu shell "getprop ro.product.cpu.abilist"
-python cli.py emu shot shot.png
-python cli.py emu stop
-```
-
-### WinUI 前端
-
-```powershell
-cd app-winui
-dotnet build LabWinUI.csproj -c Debug -r win-x64
-# 产物：bin\Debug\net9.0-windows10.0.19041.0\win-x64\LabWinUI.exe
-```
-
-前端只对接 Emulator 后端，界面为左侧导航的九页工具箱：
-
-| 页面 | 能力 |
-|---|---|
-| 首页 | 连接状态横幅、Android 版本 / ABI / 内存三卡、启动引擎 / 切换镜像 / 诊断快捷入口 |
-| 实例 | 启动 · 停止 · 冷启动（wipe）· 清快照，AVD 属性表 |
-| 应用管理 | 第三方 / 系统 / 全部筛选，安装 APK、启动、停止、清除数据、禁用启用、导出 APK、卸载 |
-| 文件 | 目录浏览（可 Root）、推送 / 拉取 / 删除，双击进目录 |
-| 终端 | 直接跑 `adb shell`，可切 `su -c`，四个常用命令一键填 |
-| 截图 | 抓屏、复制到剪贴板、打开存档目录、预览 |
-| 镜像 | A14 / A13 两套镜像卡片，显示 ABI 与 ARM 转译状态，一键「设为当前」（写 lab.json 并清快照） |
-| 诊断 | 8 项彩色状态卡：emulator.exe / adb.exe / AVD 配置 / 镜像路径 / ARM 转译层 / 引擎进程 / adb 连接 / 端口 |
-| 关于 | 版本与运行时信息、仓库链接、构建时信息、第三方依赖致谢 |
-
-顶栏全局按钮「连接引擎」会在引擎未启动时带窗口拉起 AVD，再重试 `adb connect`；底部状态栏常驻设备串号、端口与连接灯。
-
-## 🙏 致谢 ApkStart
-
-本项目在镜像选型、启动参数语义、root 路线上大量参考了 **[ApkStart](https://github.com/RoutineMiku/apkstart)**（上游：`RoutineMiku/apkstart`，Gitee 镜像 `daily-miku/apkstart`，**MIT 协议**）。
-
-ApkStart 是 Windows 上的安卓应用运行器，基于 Google Android Emulator + 自持 adb / 引擎 / 镜像。精读它的源码后，本项目借鉴了以下思路与结论（完整模块对照见 `docs/apkstart-reference.md`）：
-
-- **镜像选型**：`google_apis_playstore` 标签的 x86_64 镜像是"既有 GMS 又带 ARM 转译"的少数组合，但版本要挑——API33 那批不带 native bridge，从 API34 起才稳定带 `libndk_translation.so`。
-- **镜像文件在磁盘上 ≠ 当前模拟器开了翻译层**：复用旧快照拉起时 `abilist` 里没有 arm，必须作废旧快照重冷启动。本项目把这条落成了"换镜像前先删 snapshots"的固定流程。
-- **快照语义**：有快照才传 `-snapshot`；无快照用 `-no-snapshot-load`（本次不加载、退出仍保存新快照）；不用 `-no-snapshot`；wipe 后必须作废旧快照。
-- **root / Magisk 路线**：模拟器上不能刷 boot.img，走修补 ramdisk；补丁失效静默回退无 root 开机。
-- **root 状态探测**：`which su` / `magisk -v` / `su -V` / `getprop ro.debuggable` 四条只读命令判定。
-- **开机前诊断分级**：先出可读诊断，而不是启动后崩。
-
-> 注：ApkStart 的 `emulator.exe` 专属参数不能直接照搬到别的引擎；可迁移的是思路与踩坑结论。再次感谢 ApkStart 作者开源了这份高质量参考实现。
-
-## 实测已知坑
+## 已知坑
 
 | 现象 | 结论 |
 |---|---|
 | 换镜像后一直卡引导 / 反复重启 | 旧 userdata 的 APEX 与新镜像不兼容，必须 `--wipe` |
-| 换了 `sysdir` 但起来的还是旧系统 | AVD `config.ini` 的 `image.sysdir.1` 没跟着变；本项目 `_sync_sysdir()` 已自动处理 |
+| 换了 `sysdir` 但起来的还是旧系统 | AVD `config.ini` 的 `image.sysdir.1` 没跟着变；本项目 `start` 会自动同步 |
 | `abilist` 里没有 `arm64-v8a` | 一是镜像本身不带（API33 r09 就是这样），二是从旧快照恢复；先删 snapshots 再验 |
 | `adb root` 被拒 | Play 镜像是 user 构建，`ro.debuggable=0`；要 root 得换 `google_apis`（非 Play）tag 或走 Magisk ramdisk 补丁 |
 | adb 设备 offline | 先等 `sys.boot_completed=1`（冷启动约 2 分钟） |
-| 启动画面慢 | `-no-boot-anim` 已默认开；首次冷启动仍慢属正常 |
+| 引导动画慢 | `-no-boot-anim` 已默认开；首次冷启动仍慢属正常 |
+| WinUI 窗口里 emoji 是灰的 | Win10 19045 上 Segoe UI Emoji 不出彩色，改用 `SymbolIcon` 或自绘文本 |
 
-## 后续路线
+## 🙏 致谢 ApkStart
 
-- M2：adb 封装 + 脚本运行时（骨架完成；后续接 uiautomator2 做控件自动化）
-- M3：快照/还原；root 定制（Play 镜像不可 root，需换 tag 或走 Magisk ramdisk 路线）；预装 APK
+本项目在镜像选型、启动参数语义、root 路线上大量参考了 **[ApkStart](https://github.com/RoutineMiku/apkstart)**（上游 `RoutineMiku/apkstart`，Gitee 镜像 `daily-miku/apkstart`，**MIT 协议**）。
 
-## 参考文档
+ApkStart 是 Windows 上的安卓应用运行器，基于 Google Android Emulator + 自持 adb / 引擎 / 镜像，是我见过把「官方引擎包成可用工具」这件事做得最扎实的参考实现。精读它的源码后，本项目借鉴了这些思路与结论（完整模块对照见 `docs/apkstart-reference.md`）：
 
-- `docs/apkstart-reference.md`：ApkStart 源码对照笔记（模块映射、root 路线、参数踩坑、精读顺序）
-- `docs/emulator-backend-notes.md`：官方 Emulator 后端落地与镜像校验
-- `docs/celadon-build-feasibility.md`：Celadon/AOSP 本机编译可行性评估（未落地，存档）
+- **镜像选型**：`google_apis_playstore` 的 x86_64 镜像是"既有 GMS 又带 ARM 转译"的少数组合，但版本要挑——API33 那批不带 native bridge，从 API34 起才稳定带 `libndk_translation.so`。
+- **镜像文件在磁盘上 ≠ 当前模拟器开了翻译层**：复用旧快照拉起时 `abilist` 里没有 arm，必须作废旧快照重冷启动。本项目把这条落成了"换镜像前先删 snapshots"的固定流程。
+- **快照语义**：有快照才传 `-snapshot`；无快照用 `-no-snapshot-load`（本次不加载、退出仍保存）；不用 `-no-snapshot`；wipe 后必须作废旧快照。
+- **root / Magisk 路线**：模拟器上不能刷 `boot.img`，走修补 ramdisk；补丁失效会静默回退无 root 开机。
+- **root 状态探测**：`which su` / `magisk -v` / `su -V` / `getprop ro.debuggable` 四条只读命令判定。
+- **开机前诊断分级**：先出可读诊断，而不是启动后崩——这也是本项目「诊断」页的原型。
+
+> ApkStart 的 `emulator.exe` 专属参数不能直接照搬到别的引擎；可迁移的是思路与踩坑结论。再次感谢作者开源了这份高质量参考实现。
+
+## License
+
+[MIT](LICENSE)。镜像、`emulator`、`platform-tools` 均为 Google 的产物，由使用者自行下载、受其条款约束，本仓库不重分发。
