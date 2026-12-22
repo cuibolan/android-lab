@@ -9,6 +9,8 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
 
@@ -33,5 +35,16 @@ jobs:
           if (-not (Test-Path config\lab.json)) { Copy-Item config\lab.example.json config\lab.json }
           python cli.py emu provision --all --dry-run
 
-      - name: 解析 SDK 直链（验证 repository2-3.xml 结构没被改）
+  net:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # 只验证"能从 Google 仓库清单解析出最新 emulator 直链"，
+      # 放在 Linux 上跑，避免 Windows runner 的编码/网络因素干扰。
+      - name: 解析 SDK 直链（Google 改 repository2-3.xml 时这里会红）
         run: python cli.py emu fetch-sdk --direct --dry-run

@@ -176,8 +176,8 @@ def cmd_emu_fetch_sdk(args: argparse.Namespace) -> None:
             cmdline_build=args.cmdline_build,
             dry_run=args.dry_run,
         )
-    except RuntimeError as e:
-        print(f"  [失败] {e}")
+    except Exception as e:  # 网络、XML 结构变化、权限都可能挂，给出类型方便排查
+        print(f"  [失败] {type(e).__name__}: {e}")
         sys.exit(1)
     if not args.dry_run:
         print("\n下一步：python cli.py emu provision a14 --set    # 拉系统镜像并设为当前")
