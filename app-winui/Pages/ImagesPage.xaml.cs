@@ -19,6 +19,7 @@ public sealed partial class ImagesPage : Page
     {
         var res = Application.Current.Resources;
         var cfg = _state.Cfg;
+        RenderEnv();
         Cards.Children.Clear();
 
         if (cfg.Images.Count == 0)
@@ -137,8 +138,34 @@ public sealed partial class ImagesPage : Page
         }
     }
 
-    private static Border MakeBadge(string text, Brush fg, Brush bg) => new()
+    private void RenderEnv()
     {
+        var cfg = _state.Cfg;
+        bool emuOk = System.IO.File.Exists(cfg.EmulatorExe);
+        bool avdOk = AvdProvisioner.Exists(cfg);
+
+        EmuLine.Text = emuOk
+            ? $"emulator.exe 就绪 · {cfg.SdkRoot}"
+            : "emulator.exe 缺失 — 在项目目录执行 python cli.py emu fetch-sdk";
+        AvdLine.Text = avdOk
+            ? $"AVD {cfg.Avd} 已就绪 · 端口 {cfg.ConsolePort}/{cfg.AdbPort}"
+            : $"AVD {cfg.Avd} 未创建 — 启动引擎时会按 config/avd 模板自动生成，也可点右侧立即补齐";
+        SdkHint.Text = emuOk
+            ? ""
+            : "引擎二进制与系统镜像体积太大，不入库；仓库只放源码与模板。";
+        EnvState.Text = emuOk && avdOk ? "可用" : (emuOk ? "待补齐 AVD" : "缺引擎");
+        FixButton.IsEnabled = emuOk && !avdOk;
+        FixButton.Content = avdOk ? "已就绪" : "现在补齐";
+    }
+
+    private void OnFixEnv(object sender, RoutedEventArgs e)
+    {
+        var (_, note) = AvdProvisioner.Ensure(_state.Cfg);
+        RenderEnv();
+        App.MainWindow?.SetStatus(note);
+    }
+
+    private static Border MakeBadge(string text, Brush fg, Brush bg) => new()    {
         Background = bg,
         BorderBrush = fg,
         BorderThickness = new Thickness(1),

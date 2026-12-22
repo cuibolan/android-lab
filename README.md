@@ -36,7 +36,7 @@
 | 应用管理 | 镜像 |
 |---|---|
 | ![应用管理](docs/screenshots/apps.jpg) | ![镜像](docs/screenshots/images.jpg) |
-| 第三方/系统筛选、安装 APK、启停、清数据、禁用启用、导出 APK、卸载 | A14/A13 卡片，显示 ABI 与转译状态，一键「设为当前」并清快照 |
+| 第三方/系统筛选、安装 APK、启停、清数据、禁用启用、导出 APK、卸载 | 顶部「运行环境」卡显示引擎与 AVD 状态；A14/A13 卡片一键「设为当前」并清快照 |
 
 | 诊断 | 关于 |
 |---|---|
@@ -47,7 +47,7 @@
 
 ## 5 分钟跑起来
 
-**0. 前置**：Windows 10/11 x64。SDK 里的 `emulator` 与 `platform-tools` 可以交给下一条命自己拉，也可以直接用你已装 Android Studio 的那份。
+**0. 前置**：Windows 10/11 x64。SDK 里的 `emulator` 与 `platform-tools` 可以交给下一条命令自己拉，也可以直接用你已装 Android Studio 的那份。**AVD 不用自己建**——`lab1` 的两份配置（`lab1.ini` + `lab1.avd/config.ini`）内置在 `config/avd/` 里，第一次启动时按模板渲染，不需要打开 Android Studio 的 Device Manager。
 
 **1. 拿代码**
 
@@ -86,6 +86,8 @@ python cli.py emu start --gui # 首次建议加 --wipe
 python cli.py emu info        # 看 abilist 是不是 x86_64,arm64-v8a
 ```
 
+`start` 会做三件前置检查：`emulator.exe` 在不在、AVD 在不在（不在就按 `config/avd/*.tmpl` 现渲染一份）、`config.ini` 的 `image.sysdir.1` 是否与 `lab.json` 一致（不一致就改写）。所以从 clone 到看见桌面，中间没有一步需要点鼠标。
+
 **或者只用 GUI**：下载 [Release 免安装包](https://github.com/cuibolan/android-lab/releases/latest)，解压运行 `LabWinUI.exe`，点顶栏「连接引擎」。
 
 ## 切换镜像
@@ -121,15 +123,17 @@ core/
   config.py                 读取 lab.json，路径与工具定位
   adb.py                    adb 封装（connect/root/su/shell/push/pull/shot）
   emulator.py               官方 Emulator 后端（AVD 生命周期 + sysdir 同步）
+  avd.py                    AVD 物化：config/avd/*.tmpl → sdk/avd/lab1.{ini,avd}
   images.py                 sys-img 直链推断、下载、解压、build.prop 校验
   sdk.py                    emulator / platform-tools 获取（sdkmanager 或直下 zip）
 app-winui/                  WinUI 3 桌面前端（C# / XAML，net9.0-windows10.0.19041.0）
-  Services/                 AdbClient / EmulatorBackend / LabConfig / AppState
+  Services/                 AdbClient / EmulatorBackend / LabConfig / AvdProvisioner / AppState
   Pages/                    九页：首页 / 实例 / 应用管理 / 文件 / 终端 / 截图 / 镜像 / 诊断 / 关于
   MainWindow.xaml(.cs)      NavigationView 骨架 + 顶栏 + 状态栏
 runtime/                    脚本任务与探针脚本
 sdk/                        SDK root（不入库）
 images/                     解压后的系统镜像（不入库）
+config/avd/                 AVD 模板：avd.ini.tmpl + config.ini.tmpl（占位符渲染）
 config/lab.example.json     配置模板（复制为 lab.json；lab.json 不入库）
 docs/                       排查笔记、截图、ApkStart 源码对照
 ```
@@ -138,6 +142,7 @@ docs/                       排查笔记、截图、ApkStart 源码对照
 
 | 现象 | 结论 |
 |---|---|
+| `PANIC: Unknown AVD name [lab1]` | AVD 没创建；本项目 `start` 会按 `config/avd/*.tmpl` 自动物化，不用先有 Device Manager |
 | 换镜像后一直卡引导 / 反复重启 | 旧 userdata 的 APEX 与新镜像不兼容，必须 `--wipe` |
 | 换了 `sysdir` 但起来的还是旧系统 | AVD `config.ini` 的 `image.sysdir.1` 没跟着变；本项目 `start` 会自动同步 |
 | `abilist` 里没有 `arm64-v8a` | 一是镜像本身不带（API33 r09 就是这样），二是从旧快照恢复；先删 snapshots 再验 |

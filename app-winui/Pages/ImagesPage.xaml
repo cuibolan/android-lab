@@ -14,6 +14,33 @@
                            Style="{StaticResource AppCaptionStyle}" />
             </StackPanel>
 
+            <Border Style="{StaticResource AppCardStyle}">
+                <StackPanel Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="运行环境" FontSize="13" FontWeight="SemiBold" />
+                        <TextBlock x:Name="EnvState" VerticalAlignment="Center"
+                                   Style="{StaticResource AppCaptionStyle}" />
+                    </StackPanel>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Name="EmuLine" Style="{StaticResource AppCaptionStyle}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock x:Name="AvdLine" Style="{StaticResource AppCaptionStyle}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock x:Name="SdkHint" Style="{StaticResource AppCaptionStyle}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button x:Name="FixButton" Grid.Column="1" Content="现在补齐"
+                                Padding="14,5,14,5" CornerRadius="4"
+                                VerticalAlignment="Center" Click="OnFixEnv" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <StackPanel x:Name="Cards" Spacing="10" />
 
             <Border Style="{StaticResource AppCardStyle}">

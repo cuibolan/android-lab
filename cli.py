@@ -22,6 +22,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from core import avd as avdlib
 from core import images as imagelib
 from core import sdk as sdklib
 from core.adb import AdbClient
@@ -47,6 +48,8 @@ def cmd_doctor(args: argparse.Namespace) -> None:
     print(f"  emulator       {b.version() or '不可用'}")
     print("== AVD ==")
     print(f"  名称           {b.avd}")
+    print(f"  已物化         {avdlib.exists(b.sdk_root, b.avd)}"
+          f"（缺了会在 start 时按 config/avd 模板自动创建）")
     print(f"  config.ini     {b._avd_dir() / 'config.ini'}")
     print(f"  lab.json 镜像  {b.sysdir}")
     ini = b._avd_dir() / "config.ini"

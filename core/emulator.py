@@ -13,6 +13,7 @@ import os
 import subprocess
 from pathlib import Path
 
+from . import avd as avdlib
 from .config import Config
 
 
@@ -139,7 +140,8 @@ class EmulatorBackend:
 
     def start(self, headless: bool = True, wipe: bool = False) -> tuple[int, str, str]:
         if not self.available:
-            return 1, "", "emulator.exe 未找到（先准备 SDK root）"
+            return 1, "", "emulator.exe 未找到（先跑 python cli.py emu fetch-sdk）"
+        created, note_avd = avdlib.ensure(self.cfg, self.sdk_root, self.avd)
         flipped = self._sync_sysdir()
         logdir = self.sdk_root / "avd"
         logdir.mkdir(parents=True, exist_ok=True)
@@ -151,6 +153,8 @@ class EmulatorBackend:
             env=self._env(), stdout=out, stderr=err,
         )
         note = f"pid={proc.pid}"
+        if created:
+            note += f"（{note_avd}）"
         if flipped:
             # 换了镜像目录：旧 userdata/快照与新镜像的 APEX 不兼容，不带 -wipe-data
             # 可能一直卡在引导循环。这里只提示，是否真擦由调用方决定。

@@ -25,6 +25,9 @@ public sealed class EmulatorBackend
     public string EmulatorExe { get; }
     public bool EmulatorAvailable => File.Exists(EmulatorExe);
 
+    /// <summary>最近一次 Start 时的 AVD 物化说明，供界面显示。</summary>
+    public string LastProvisionNote { get; private set; } = "";
+
     /// <summary>官方 emulator 子进程即 qemu-system-x86_64。</summary>
     public bool Running()
     {
@@ -107,8 +110,11 @@ public sealed class EmulatorBackend
     public int Start(bool headless, bool wipe = false)
     {
         if (!EmulatorAvailable)
-            throw new FileNotFoundException("emulator.exe 未找到：" + EmulatorExe);
+            throw new FileNotFoundException("emulator.exe 未找到（先跑 python cli.py emu fetch-sdk）：" + EmulatorExe);
 
+        // AVD 不存在就先按 config/avd 模板物化一份，否则 emulator 直接报 unknown AVD
+        var (_, avdNote) = AvdProvisioner.Ensure(_cfg);
+        LastProvisionNote = avdNote;
         SyncSysDir();
 
         var psi = new ProcessStartInfo
