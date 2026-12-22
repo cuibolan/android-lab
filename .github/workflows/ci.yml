@@ -27,5 +27,8 @@ jobs:
       - name: 检查 Python 语法
         run: python -m compileall -q cli.py core
 
-      - name: 打印镜像登记
-        run: python cli.py emu provision --all --dry-run
+      - name: 打印镜像登记（顺带验证首跑无需 lab.json）
+        shell: pwsh
+        run: |
+          if (-not (Test-Path config\lab.json)) { Copy-Item config\lab.example.json config\lab.json }
+          python cli.py emu provision --all --dry-run

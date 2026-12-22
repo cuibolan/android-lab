@@ -16,6 +16,7 @@ RUNTIME_DIR = ROOT / "runtime"
 LOGS_DIR = RUNTIME_DIR / "logs"
 
 CONFIG_FILE = CONFIG_DIR / "lab.json"
+EXAMPLE_FILE = CONFIG_DIR / "lab.example.json"
 
 
 class Config:
@@ -59,6 +60,14 @@ class Config:
 
 
 def load_config(path: Path | None = None) -> Config:
+    """读 lab.json；缺失时回退到 lab.example.json，保证首次 clone 后命令不会直接崩。"""
     cfg_path = path or CONFIG_FILE
+    if not cfg_path.exists():
+        if EXAMPLE_FILE.exists():
+            print(f"[info] 未找到 {cfg_path.name}，本次使用 {EXAMPLE_FILE.name} 的默认值；"
+                  f"复制一份并填本机路径：copy config\\lab.example.json config\\lab.json")
+            cfg_path = EXAMPLE_FILE
+        else:
+            raise FileNotFoundError(f"配置文件不存在：{cfg_path}")
     data = json.loads(cfg_path.read_text(encoding="utf-8"))
     return Config(data)

@@ -152,4 +152,8 @@ ApkStart 是 Windows 上的安卓应用运行器，基于 Google Android Emulato
 
 ## License
 
-[MIT](LICENSE)。镜像、`emulator`、`platform-tools` 均为 Google 的产物，由使用者自行下载、受其条款约束，本仓库不重分发。
+[MIT](LICENSE)，只覆盖本仓库的代码。
+
+- **不分发第三方产物**：Android / Google APIs / Google Play 系统镜像、`emulator`、`platform-tools` 都是 Google 的产物，由使用者自行下载、受其条款约束，仓库里没有任何二进制。
+- **商标**：Android 机器人形象是 Google LLC 的商标，本项目图标为原创绘制，与 Google 无隶属或背书关系。
+- **用途**：仅供本机测试、开发与学习，不支持绕过应用风控、反作弊或版权保护。
