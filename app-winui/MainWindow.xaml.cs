@@ -23,7 +23,7 @@ public sealed partial class MainWindow : Window
         _state.Reload();
         _state.Updated += OnStateUpdated;
 
-        PaneVersion.Text = "v1.1.1";
+        PaneVersion.Text = "v1.1.2";
         _ = LoadLogoAsync();
 
         // 调试用：LABWINUI_PAGE=apps/files/... 可直接打开指定页

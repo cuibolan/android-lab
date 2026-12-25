@@ -191,28 +191,49 @@ public sealed class AdbClient
     public List<RemoteEntry> Ls(string remotePath)
     {
         var list = new List<RemoteEntry>();
+        // -L 解引用符号链接：/sdcard 这类指向目录的链接直接列出目标内容，而不是只显示链接本身
         string raw;
-        try { raw = Shell($"ls -la {Quote(remotePath)}", 30); }
+        try { raw = Shell($"ls -laL {Quote(remotePath)}", 30); }
         catch { return list; }
 
         foreach (var line in raw.Split('\n'))
         {
             var t = line.TrimEnd();
-            if (t.Length < 10) continue;
-            if (t.StartsWith("total")) continue;
-            // 期望: -rw-r--r-- 1 root root 1234 2024-01-01 12:00 name
-            var parts = t.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (t.Length < 10 || t.StartsWith("total")) continue;
+            var parts = t.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 7) continue;
             var perm = parts[0];
-            if (perm.Length < 10) continue;
+            if (perm.Length < 10 || perm.Contains('?')) continue;
             if (perm[0] != '-' && perm[0] != 'd' && perm[0] != 'l') continue;
-            var name = string.Join(" ", parts.Skip(7));
-            if (name is "." or "..") continue;
+
+            // 日期段：近期为 YYYY-MM-DD HH:MM；传统为 Mon DD HH:MM（或 Mon DD YYYY）
+            int nameStart;
+            string date;
+            bool isoDate = parts[5].Length >= 4 && char.IsDigit(parts[5][0]);
+            if (isoDate)
+            {
+                nameStart = 7;
+                date = parts.Length >= 8 ? $"{parts[5]} {parts[6]}" : "";
+            }
+            else
+            {
+                nameStart = 8;
+                date = string.Join(" ", parts.Skip(5).Take(3));
+            }
+
+            // 链接行名称去掉 " -> target" 后缀
+            var arrow = Array.IndexOf(parts, "->");
+            var nameParts = arrow >= 0
+                ? parts.Skip(nameStart).Take(arrow - nameStart)
+                : parts.Skip(nameStart);
+            var name = string.Join(" ", nameParts);
+            if (name is "." or ".." || name.Length == 0) continue;
+
             list.Add(new RemoteEntry
             {
                 Perm = perm,
                 Size = parts[4],
-                Date = parts.Length >= 8 ? $"{parts[5]} {parts[6]}" : "",
+                Date = date,
                 Name = name,
                 IsDir = perm[0] == 'd',
             });

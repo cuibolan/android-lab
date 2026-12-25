@@ -22,12 +22,21 @@ public sealed partial class FilesPage : Page
 {
     private readonly AppState _state = AppState.Current;
     private string _cwd = "/sdcard";
+    private bool _loaded;
 
     public FilesPage()
     {
         InitializeComponent();
         PathBox.Text = _cwd;
+        _state.Updated += OnStateChanged;
         Loaded += (_, _) => _ = NavigateAsync(_cwd);
+    }
+
+    private void OnStateChanged()
+    {
+        // 启动时 Refresh 尚未完成就进入本页会先被判为未连接；状态变为就绪后补加载一次。
+        if (!_state.Ready || _loaded) return;
+        DispatcherQueue.TryEnqueue(() => _ = NavigateAsync(_cwd));
     }
 
     private async Task NavigateAsync(string path)
@@ -63,6 +72,7 @@ public sealed partial class FilesPage : Page
         }).ToList();
 
         FileList.ItemsSource = rows;
+        _loaded = true;
         App.MainWindow?.SetStatus($"{path} · {rows.Count} 项");
     }
 
