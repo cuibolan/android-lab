@@ -77,6 +77,11 @@
                         <SymbolIcon Symbol="Library" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Content="Root" Tag="root">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE730;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItemSeparator />
                 <NavigationViewItem Content="诊断" Tag="diag">
                     <NavigationViewItem.Icon>

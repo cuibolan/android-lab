@@ -60,6 +60,7 @@ public sealed partial class MainWindow : Window
             "terminal" => typeof(Pages.TerminalPage),
             "shot" => typeof(Pages.ShotPage),
             "images" => typeof(Pages.ImagesPage),
+            "root" => typeof(Pages.RootPage),
             "diag" => typeof(Pages.DiagPage),
             "about" => typeof(Pages.AboutPage),
             _ => typeof(Pages.HomePage),

@@ -246,6 +246,23 @@ def cmd_emu_root(args: argparse.Namespace) -> None:
         sys.exit(1)
 
     rest = [a for a in args.root_args if a]
+
+    # 本层动作：下载并安装管理器 APK（不传给上游脚本）。
+    if rest and rest[0] == "manager":
+        try:
+            apk = avdroot.ensure_manager_apk(
+                args.variant, avdroot.version_tag(tag), force=args.force
+            )
+        except Exception as e:
+            print(f"  [失败] 管理器 APK: {type(e).__name__}: {e}")
+            sys.exit(1)
+        adb = AdbClient(b.adb_exe, host=b.host, port=b.port,
+                        alt_serial=f"emulator-{b.console_port}")
+        adb.connect()
+        rc, out, err = adb.install_apk(apk)
+        print(out or err)
+        sys.exit(rc)
+
     assets_dir = None
     try:
         if rest and rest[0] == "patch":
@@ -318,7 +335,8 @@ def build_parser() -> argparse.ArgumentParser:
     emroot.add_argument("--no-allow-shell", action="store_true",
                         help="patch 时不允许 shell 升 root（默认允许，adb su 才可用）")
     emroot.add_argument("root_args", nargs=argparse.REMAINDER,
-                        help="透传给上游 avd-ksu.py 的参数：list / patch / restore / status / start / ksud / susfs")
+                        help="透传上游子命令：list / patch / restore / status / start / "
+                             "ksud / susfs；manager 为本层动作，下载并安装管理器 APK")
 
     return p
 

@@ -98,6 +98,17 @@ class AdbClient:
             info[key] = out
         return info
 
+    # ---- 安装 ----
+    def install_apk(self, local: str | Path, reinstall: bool = True,
+                    timeout: int = 120) -> tuple[int, str, str]:
+        """`adb install [-r] <apk>`，返回 (rc, stdout, stderr)。"""
+        args = ["-s", self._target(), "install"]
+        if reinstall:
+            args.append("-r")
+        args.append(str(local))
+        rc, out, err = self._run(args, timeout=timeout)
+        return rc, self._text(out), self._text(err)
+
     # ---- 文件传输 ----
     def push(self, local: str | Path, remote: str, timeout: int = 60) -> tuple[int, str, str]:
         rc, out, err = self._run(

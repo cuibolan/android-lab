@@ -130,12 +130,13 @@ python cli.py emu root status          # 当前 root / ramdisk 状态
 python cli.py emu root patch           # 按当前镜像内核打补丁（自动补 --variant/--version/--avd）
 python cli.py emu root restore         # 还原 stock ramdisk
 python cli.py emu root start           # 带补丁 ramdisk 启动 AVD
+python cli.py emu root manager         # 下载并安装对应变体管理器 APK 到设备
 python cli.py emu root --variant kernelsu-next --version v3.4.2 status   # 指定变体 / 版本
 python cli.py emu root --force patch    # 强制重新拉取上游脚本与资产后再补丁
 python cli.py emu root --no-allow-shell patch   # 不允许 shell 升 root（默认允许，adb su 才可用）
 ```
 
-`patch` 默认带 `--allow-shell`（允许 adb shell 升到 root，否则 LKM 虽加载、`su` 却不可用）；需要时用 `--no-allow-shell` 关闭。上游其余子命令（`ksud` / `susfs` 等）与参数透传；`--variant` / `--version` / `--force` / `--no-allow-shell` 由本层解析，不会再传给上游。
+`patch` 默认带 `--allow-shell`（允许 adb shell 升到 root，否则 LKM 虽加载、`su` 却不可用）；需要时用 `--no-allow-shell` 关闭。`manager` 为本层动作（不透传上游）：把对应变体管理器 APK 运行时下载到 `tools/avd-root/managers/<version>/` 再 `adb install -r`，目前仅接入 FinaSU 管理器（`LyraVoid/FinaSU`），其余变体请手动安装上游管理器；APK 不入库、不进 Release zip。上游其余子命令（`ksud` / `susfs` 等）与参数透传；`--variant` / `--version` / `--force` / `--no-allow-shell` 由本层解析，不会再传给上游。WinUI 工具箱的「Root」页提供同款操作入口。
 
 > 上游仓库：[`imkamaran/avd-kernelsu-x86_64-MultiSU`](https://github.com/imkamaran/avd-kernelsu-x86_64-MultiSU)。补丁是否成功取决于镜像内核与上游目标表是否匹配；两套镜像的对应关系见 `core/avd_root.py` 的 `TARGET_BY_API`（a14 → `a14-api34-6.1`，a13 → `a13-api33-5.15`）。
 
@@ -151,7 +152,7 @@ python cli.py emu root --no-allow-shell patch   # 不允许 shell 升 root（默
 | `python cli.py emu stop` | 停止（先 `emu kill`，再 taskkill 兜底） |
 | `python cli.py emu connect` / `info` | `adb connect` / 读系统属性 |
 | `python cli.py emu shell <cmd>` / `su <cmd>` | 实例内执行 |
-| `python cli.py emu root [--variant …] [--version …] [--force] <子命令> …` | 编排上游 KernelSU/FinaSU 工具，见下方 Root 小节 |
+| `python cli.py emu root [--variant …] [--version …] [--force] <子命令> …` | 编排上游 KernelSU/FinaSU 工具；`manager` 下载安装管理器 APK，见 Root 小节 |
 | `python cli.py emu shot <out.png>` | 截屏 |
 
 ## 目录结构
@@ -160,15 +161,15 @@ python cli.py emu root --no-allow-shell patch   # 不允许 shell 升 root（默
 cli.py                      命令行入口（Python 标准库，零第三方依赖）
 core/
   config.py                 读取 lab.json，路径与工具定位
-  adb.py                    adb 封装（connect/root/su/shell/push/pull/shot）
+  adb.py                    adb 封装（connect/root/su/shell/install/push/pull/shot）
   emulator.py               官方 Emulator 后端（AVD 生命周期 + sysdir 同步）
   avd.py                    AVD 物化：config/avd/*.tmpl → sdk/avd/lab1.{ini,avd}
   images.py                 sys-img 直链推断、下载、解压、build.prop 校验
-  avd_root.py               root 编排：按需缓存上游 avd-ksu.py 与资产，子进程调用（LKM 方案）
+  avd_root.py               root 编排：按需缓存上游 avd-ksu.py 与资产、管理器 APK，子进程调用（LKM 方案）
   sdk.py                    emulator / platform-tools 获取（sdkmanager 或直下 zip）
 app-winui/                  WinUI 3 桌面前端（C# / XAML，net9.0-windows10.0.19041.0）
-  Services/                 AdbClient / EmulatorBackend / LabConfig / AvdProvisioner / AppState
-  Pages/                    九页：首页 / 实例 / 应用管理 / 文件 / 终端 / 截图 / 镜像 / 诊断 / 关于
+  Services/                 AdbClient / EmulatorBackend / LabConfig / AvdProvisioner / AppState / RootRunner
+  Pages/                    十页：首页 / 实例 / 应用管理 / 文件 / 终端 / 截图 / 镜像 / Root / 诊断 / 关于
   MainWindow.xaml(.cs)      NavigationView 骨架 + 顶栏 + 状态栏
 runtime/                    脚本任务与探针脚本
 sdk/                        SDK root（不入库）
