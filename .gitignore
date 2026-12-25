@@ -6,6 +6,7 @@ tools/
 # ---- 编译产物 ----
 app-winui/bin/
 app-winui/obj/
+dist/
 **/__pycache__/
 *.pyc
 
