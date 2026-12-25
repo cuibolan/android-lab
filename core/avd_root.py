@@ -1,0 +1,234 @@
+"""root 工具编排（KernelSU / KernelSU-Next / FinaSU / BakaSU 等 LKM 方案）。
+
+上游仓库：``imkamaran/avd-kernelsu-x86_64-MultiSU``，每个变体的 Release 里发布
+与其内核精确匹配的 ``kernelsu.ko``、``ksud``、``ksuinit`` 和编排脚本 ``avd-ksu.py``。
+
+本模块只做**薄编排**，不重写 ramdisk 补丁逻辑：
+
+* 首次调用时把上游编排脚本 ``avd-ksu.py`` 按 release tag 缓存到
+  ``tools/avd-root/<tag>/``（``tools/`` 已 gitignore，不进仓库、不进 Release zip）；
+* 之后以子进程调用该脚本；ramdisk 补丁、资产下载、SHA256 校验都由上游完成；
+* 上游的 ``.ko`` / ``ksud`` / ``ksuinit`` 等 GPL 产物在运行时由上游按需下载到其
+  自身缓存目录，本仓库不内置、不重分发。
+
+变体由调用方自选，见 :data:`VARIANTS`；默认 :data:`DEFAULT_VARIANT`。
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+from .config import ROOT
+
+REPO = "imkamaran/avd-kernelsu-x86_64-MultiSU"
+CACHE_DIR = ROOT / "tools" / "avd-root"
+SCRIPT_NAME = "avd-ksu.py"
+
+VARIANTS = ("kernelsu", "kernelsu-next", "kernelsu-next-susfs", "finasu", "bakasu")
+DEFAULT_VARIANT = "finasu"
+
+# 本项目维护的两套镜像 → 上游 targets 表里的 target id（仅作提示/校验用，
+# 上游脚本实际按镜像里的 kernel-ranchu 精确匹配）。
+TARGET_BY_API = {
+    33: "a13-api33-5.15",
+    34: "a14-api34-6.1",
+}
+
+
+# ---- Release 解析 ----
+def http_json(url: str, retries: int = 3) -> dict | list:
+    last: Exception | None = None
+    for _ in range(retries):
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "android-lab"},
+            )
+            tok = os.environ.get("GITHUB_TOKEN")
+            if tok:
+                req.add_header("Authorization", f"Bearer {tok}")
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return json.load(resp)
+        except Exception as e:  # 网络抖动 / 大响应截断，重试一次
+            last = e
+    raise RuntimeError(f"请求 GitHub 失败：{last}")
+
+
+def _download(url: str, dest: Path, expect: int | None = None, retries: int = 3) -> None:
+    """一次性读入内存落盘（脚本仅几十 KB），带大小校验与重试，绕开分块读取截断。"""
+    last: Exception | None = None
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "android-lab"})
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                data = resp.read()
+            if expect and len(data) != expect:
+                raise RuntimeError(f"大小不符：下载 {len(data)}，期望 {expect}")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+            return
+        except Exception as e:
+            last = e
+            print(f"  下载第 {attempt + 1}/{retries} 次失败：{e}")
+    raise RuntimeError(f"下载失败（重试 {retries} 次）：{last}")
+
+
+def _version_key(tag: str):
+    """把 ``finasu-v1.8.0`` 拆成可比较的版本元组，便于新旧排序。"""
+    v = tag.split("-", 1)[1] if "-" in tag else tag
+    parts: list[tuple[int, object]] = []
+    for seg in v.lstrip("v").split("."):
+        try:
+            parts.append((0, int(seg)))
+        except ValueError:
+            parts.append((1, seg))
+    return parts
+
+
+def _variant_of(tag: str) -> str | None:
+    """把 release tag 归属到具体变体；长变体名优先，避免 ``kernelsu-`` 误吞 ``kernelsu-next-``。"""
+    for v in sorted(VARIANTS, key=len, reverse=True):
+        if tag.startswith(f"{v}-"):
+            return v
+    return None
+
+
+def find_release(variant: str, version: str | None = None) -> dict:
+    """挑出指定变体的 release：给了 version 就精确匹配，否则取最新非 prerelease。
+
+    先打轻量的 ``/tags`` 端点（只含名称，响应小、本机网络不会截断），再对命中
+    的单个 tag 打 ``/releases/tags/{tag}`` 取资产明细；不直接用体积大的
+    ``/releases`` 列表端点。
+    """
+    prefix = f"{variant}-"
+    if variant not in VARIANTS:
+        raise ValueError(f"未知变体 {variant!r}（可选：{', '.join(VARIANTS)}）")
+
+    tags = http_json(f"https://api.github.com/repos/{REPO}/tags?per_page=30")
+    names = [t["name"] for t in tags if _variant_of(t["name"]) == variant]
+
+    if version is not None:
+        target = f"{prefix}{version}"
+        if target not in names:
+            raise RuntimeError(f"上游仓库 {REPO} 里找不到 {target}")
+        return _release_detail(target)
+
+    names.sort(key=_version_key, reverse=True)
+    pre: dict | None = None
+    for tag in names:
+        rel = _release_detail(tag)
+        if rel.get("draft"):
+            continue
+        if rel.get("prerelease"):
+            if pre is None:
+                pre = rel
+            continue
+        return rel  # 非 prerelease 即最高版本（已按版本降序）
+
+    if pre is not None:
+        return pre
+    raise RuntimeError(f"上游仓库 {REPO} 里找不到 {variant} 的 release")
+
+
+def _release_detail(tag: str) -> dict:
+    return http_json(f"https://api.github.com/repos/{REPO}/releases/tags/{tag}")
+
+
+# ---- 脚本缓存 ----
+def _cached_script(variant: str) -> tuple[Path, str] | None:
+    """扫描本地 ``<variant>-*/avd-ksu.py``，返回版本最新的一份；没有则 None。"""
+    if not CACHE_DIR.exists():
+        return None
+    cands: list[tuple[Path, str]] = []
+    for d in CACHE_DIR.iterdir():
+        if _variant_of(d.name) == variant:
+            p = d / SCRIPT_NAME
+            if p.exists():
+                cands.append((p, d.name))
+    if not cands:
+        return None
+
+    cands.sort(key=lambda item: _version_key(item[1]))
+    return cands[-1]
+
+
+def ensure_script(variant: str = DEFAULT_VARIANT, version: str | None = None,
+                  force: bool = False) -> tuple[Path, str]:
+    """确保上游 ``avd-ksu.py`` 已缓存到本地，返回 (脚本路径, release tag)。
+
+    未指定版本且非强制更新时，优先复用本地已缓存的脚本，避免每次都打
+    GitHub Release 列表 API（本机网络偶发截断该大响应）。
+    """
+    if version is None and not force:
+        cached = _cached_script(variant)
+        if cached:
+            print(f"  上游脚本已缓存：{cached[0]}")
+            return cached
+
+    rel = find_release(variant, version)
+    tag = rel["tag_name"]
+    asset = next((a for a in rel["assets"] if a["name"] == SCRIPT_NAME), None)
+    if asset is None:
+        raise RuntimeError(f"release {tag} 里没有 {SCRIPT_NAME}（资产："
+                           f"{', '.join(a['name'] for a in rel['assets'])}）")
+
+    dest = CACHE_DIR / tag / SCRIPT_NAME
+    if dest.exists() and not force:
+        print(f"  上游脚本已缓存：{dest}")
+        return dest, tag
+
+    _download(asset["browser_download_url"], dest, expect=asset["size"])
+    print(f"  已下载上游脚本 {tag} -> {dest}")
+    return dest, tag
+
+
+def version_tag(tag: str) -> str:
+    """从 ``finasu-v1.8.0`` 拆出上游 patch/ksud 要的 ``v1.8.0``。"""
+    return tag.split("-", 1)[1] if "-" in tag else tag
+
+
+def match_target(api: int) -> str:
+    """按 API level 给上游 target id 提示；匹配不到返回空串。"""
+    return TARGET_BY_API.get(int(api), "")
+
+
+# ---- 子进程调用 ----
+def env_for(sdk_root: Path) -> dict:
+    """上游脚本靠这些环境变量找 SDK 与 AVD，对齐 EmulatorBackend 的 _env。"""
+    sdk_root = Path(sdk_root)
+    env = dict(os.environ)
+    env["ANDROID_SDK_ROOT"] = str(sdk_root)
+    env["ANDROID_HOME"] = str(sdk_root)
+    env["ANDROID_AVD_HOME"] = str(sdk_root / "avd")
+    return env
+
+
+def run(script: Path, args: list[str], env: dict | None = None) -> int:
+    """以子进程跑上游脚本，透传标准输入输出，返回退出码。"""
+    cmd = [sys.executable, str(script), *args]
+    print("  > " + " ".join(cmd))
+    proc = subprocess.run(cmd, env=env)
+    return proc.returncode
+
+
+def patch_args(rest: list[str], variant: str, tag: str, avd: str | None = None) -> list[str]:
+    """自动补齐本层解析的参数：patch 补 --variant/--version；需要 AVD 的子命令补 --avd。"""
+    args = list(rest)
+    if not args:
+        return args
+    cmd = args[0]
+
+    if cmd == "patch":
+        if "--variant" not in args:
+            args += ["--variant", variant]
+        if "--version" not in args:
+            args += ["--version", version_tag(tag)]
+
+    if cmd in ("patch", "restore", "status", "start") and avd:
+        if "--avd" not in args and "--image-dir" not in args:
+            args += ["--avd", avd]
+    return args

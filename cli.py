@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 from core import avd as avdlib
+from core import avd_root as avdroot
 from core import images as imagelib
 from core import sdk as sdklib
 from core.adb import AdbClient
@@ -234,6 +235,22 @@ def cmd_emu_provision(args: argparse.Namespace) -> None:
             print("   换镜像后首次启动请擦数据：python cli.py emu start --gui --wipe")
 
 
+def cmd_emu_root(args: argparse.Namespace) -> None:
+    """子进程调用上游 avd-ksu.py，按需下载最新版脚本到本地缓存。"""
+    cfg = load_config()
+    b = EmulatorBackend(cfg)
+    try:
+        script, tag = avdroot.ensure_script(args.variant, args.version, force=args.force)
+    except Exception as e:  # 网络、API 结构变化、资产缺失都可能挂
+        print(f"  [失败] {type(e).__name__}: {e}")
+        sys.exit(1)
+
+    rest = [a for a in args.root_args if a]
+    rest = avdroot.patch_args(rest, args.variant, tag, b.avd)
+    env = avdroot.env_for(b.sdk_root)
+    sys.exit(avdroot.run(script, rest, env=env))
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="android-lab", description="自研安卓靶机控制层")
     sub = p.add_subparsers(dest="command", required=True)
@@ -283,6 +300,14 @@ def build_parser() -> argparse.ArgumentParser:
                        help=f"cmdline-tools 的 build 号，默认 {sdklib.CMDLINE_TOOLS_BUILD}")
     emsdk.add_argument("--force", action="store_true", help="已存在也重装")
     emsdk.add_argument("--dry-run", action="store_true", help="只打印将要下载的东西")
+
+    emroot = _em("root", cmd_emu_root, "KernelSU/FinaSU 等 root（子进程调用上游 avd-ksu.py）")
+    emroot.add_argument("--variant", choices=avdroot.VARIANTS, default=avdroot.DEFAULT_VARIANT,
+                        help=f"root 变体，默认 {avdroot.DEFAULT_VARIANT}")
+    emroot.add_argument("--version", help="上游版本号（不带前缀，如 v1.8.0），默认最新")
+    emroot.add_argument("--force", action="store_true", help="重新下载上游脚本")
+    emroot.add_argument("root_args", nargs=argparse.REMAINDER,
+                        help="透传给上游 avd-ksu.py 的参数：list / patch / restore / status / start / ksud / susfs")
 
     return p
 

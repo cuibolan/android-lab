@@ -101,6 +101,42 @@ python cli.py emu start --gui --wipe
 
 `emulator.exe` 只认 AVD `config.ini` 里的 `image.sysdir.1`，不读 `lab.json`。控制层每次 `start` 会先同步，两边不一致时输出里会提示。
 
+## Root（KernelSU/FinaSU）
+
+Play 镜像都是 user 构建（`ro.debuggable=0`），`adb root` / `su` 直接不可用。这里的 root 走上游 **LKM（可加载内核模块）方案**修补 ramdisk，不替换内核、不刷 `boot.img`。
+
+本项目只做**薄编排**，不重写补丁逻辑：
+
+- 首次运行时把上游编排脚本 `avd-ksu.py` 按 release tag 缓存到 `tools/avd-root/<tag>/`（`tools/` 已 gitignore，**不进仓库、不进 Release zip**）；
+- 之后以子进程调用该脚本；ramdisk 补丁、资产下载、SHA256 校验都由上游完成；
+- 上游的 `.ko` / `ksud` / `ksuinit` 等产物在运行时由上游按需下载到它自己的缓存目录，本仓库不内置、不重分发。
+
+### 变体（`--variant`，默认 `finasu`）
+
+| 变体 | 说明 |
+|---|---|
+| `finasu` | FinaSU，默认首选，stable |
+| `kernelsu` | KernelSU 官方 |
+| `kernelsu-next` | KernelSU-Next |
+| `kernelsu-next-susfs` | KernelSU-Next + SUSFS |
+| `bakasu` | BakaSU（prerelease） |
+
+### 常用命令
+
+```powershell
+python cli.py emu root list            # 列出本机 AVD、内核与 ramdisk 状态
+python cli.py emu root status          # 当前 root / ramdisk 状态
+python cli.py emu root patch           # 按当前镜像内核打补丁（自动补 --variant/--version/--avd）
+python cli.py emu root restore         # 还原 stock ramdisk
+python cli.py emu root start           # 带补丁 ramdisk 启动 AVD
+python cli.py emu root --variant kernelsu-next --version v3.4.2 status   # 指定变体 / 版本
+python cli.py emu root --force patch    # 强制重新拉取上游脚本后再补丁
+```
+
+上游其余子命令（`ksud` / `susfs` 等）与参数透传；`--variant` / `--version` / `--force` 由本层解析，不会再传给上游。
+
+> 上游仓库：[`imkamaran/avd-kernelsu-x86_64-MultiSU`](https://github.com/imkamaran/avd-kernelsu-x86_64-MultiSU)。补丁是否成功取决于镜像内核与上游目标表是否匹配；两套镜像的对应关系见 `core/avd_root.py` 的 `TARGET_BY_API`（a14 → `a14-api34-6.1`，a13 → `a13-api33-5.15`）。
+
 ## 命令行
 
 | 命令 | 作用 |
@@ -113,6 +149,7 @@ python cli.py emu start --gui --wipe
 | `python cli.py emu stop` | 停止（先 `emu kill`，再 taskkill 兜底） |
 | `python cli.py emu connect` / `info` | `adb connect` / 读系统属性 |
 | `python cli.py emu shell <cmd>` / `su <cmd>` | 实例内执行 |
+| `python cli.py emu root [--variant …] [--version …] [--force] <子命令> …` | 编排上游 KernelSU/FinaSU 工具，见下方 Root 小节 |
 | `python cli.py emu shot <out.png>` | 截屏 |
 
 ## 目录结构
@@ -125,6 +162,7 @@ core/
   emulator.py               官方 Emulator 后端（AVD 生命周期 + sysdir 同步）
   avd.py                    AVD 物化：config/avd/*.tmpl → sdk/avd/lab1.{ini,avd}
   images.py                 sys-img 直链推断、下载、解压、build.prop 校验
+  avd_root.py               root 编排：按需缓存上游 avd-ksu.py，子进程调用（LKM 方案）
   sdk.py                    emulator / platform-tools 获取（sdkmanager 或直下 zip）
 app-winui/                  WinUI 3 桌面前端（C# / XAML，net9.0-windows10.0.19041.0）
   Services/                 AdbClient / EmulatorBackend / LabConfig / AvdProvisioner / AppState
@@ -171,6 +209,7 @@ ApkStart 是 Windows 上的安卓应用运行器，基于 Google Android Emulato
 [MIT](LICENSE)，只覆盖本仓库的代码。
 
 - **不分发第三方产物**：Android / Google APIs / Google Play 系统镜像、`emulator`、`platform-tools` 都是 Google 的产物，由使用者自行下载、受其条款约束，仓库里没有任何二进制。
+- **root 上游工具的许可分层**：`avd-ksu.py` 编排脚本及其文档为 Apache-2.0；上游补丁文件与内核模块（`.ko`）为 GPL-2.0-only；`ksud` / `ksuinit` 为 GPL-3.0-or-later。本仓库以「子进程调用、运行时按需下载缓存」的方式接入，不把这些 GPL 产物内置进源码或 Release 包；具体以其上游仓库 LICENSE 为准。
 - **商标**：Android 机器人形象是 Google LLC 的商标，本项目图标为原创绘制，与 Google 无隶属或背书关系。
 - **用途**：仅供本机测试、开发与学习，不支持绕过应用风控、反作弊或版权保护。
 - **许可**：`fetch-sdk` 的 `sdkmanager` 路线会自动接受 Google SDK 的 license（`--licenses` 全 y）。执行该命令即视为你同意对应条款；不想授权就用 `--direct`，它只下载两个 zip，不签署任何东西。
