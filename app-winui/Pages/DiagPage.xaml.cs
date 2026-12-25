@@ -35,6 +35,7 @@ public sealed partial class DiagPage : Page
         var cfg = _state.Cfg;
         var items = new List<(bool Ok, string Title, string Desc)>();
 
+        await _state.RefreshAsync();
         await Task.Run(() =>
         {
             // 1 emulator.exe
@@ -94,16 +95,19 @@ public sealed partial class DiagPage : Page
                       : hasBridge ? $"镜像内置 {bridge}，可安装 ARM-only 应用"
                                   : $"镜像未内置转译（bridge={bridge.Replace("", "空")}），只能跑 x86_64 应用"));
 
-            // 6 引擎进程
-            bool running = _state.EngineRunning;
+            // 6 引擎进程（实时探测，不读缓存）
+            bool running;
+            try { running = _state.Emu.Running(); } catch { running = false; }
             items.Add((running, "检查引擎是否在运行",
                 running ? "qemu-system-x86_64 进程存在" : "引擎未启动，点主窗口顶部「连接引擎」"));
 
-            // 7 adb 连接
-            bool conn = _state.AdbState == "device";
+            // 7 adb 连接（实时探测，不读缓存）
+            string adbState;
+            try { adbState = _state.Adb.State(); } catch { adbState = "not_found"; }
+            bool conn = adbState == "device";
             items.Add((conn, "检查 adb 是否连接",
                 conn ? $"已连接 {cfg.AdbSerial}"
-                     : $"当前状态 {_state.AdbState}，确保引擎启动且开发者模式已开"));
+                     : $"当前状态 {adbState}，确保引擎启动且开发者模式已开"));
 
             // 8 在线时的转译实测
             if (conn)

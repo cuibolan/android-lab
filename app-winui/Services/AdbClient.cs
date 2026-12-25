@@ -34,13 +34,18 @@ public sealed class AdbClient
     public string Host { get; }
     public int Port { get; }
     public string Serial { get; }
+    /// <summary>备选 serial（如 emulator-5560），adb server 重启后 TCP 条目可能未注册时用于状态识别。</summary>
+    public string AltSerial { get; }
+    /// <summary>最近一次探测到在线的 serial，命令执行优先使用。</summary>
+    public string ActiveSerial { get; private set; } = "";
 
-    public AdbClient(string exe, string host, int port)
+    public AdbClient(string exe, string host, int port, string? altSerial = null)
     {
         Exe = exe ?? "";
         Host = host;
         Port = port;
         Serial = $"{host}:{port}";
+        AltSerial = altSerial ?? "";
     }
 
     public bool Ready => !string.IsNullOrEmpty(Exe) && File.Exists(Exe);
@@ -58,11 +63,14 @@ public sealed class AdbClient
             foreach (var line in outText.Split('\n'))
             {
                 var t = line.Trim();
-                if (t.Contains(Serial))
-                {
-                    var parts = t.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                    return parts.Length > 1 ? parts[1] : "unknown";
-                }
+                // adb devices 的设备行以 Tab 分隔，不是空格
+                bool match = t.Contains(Serial) ||
+                             (!string.IsNullOrEmpty(AltSerial) && t.Contains(AltSerial));
+                if (!match) continue;
+                ActiveSerial = (!string.IsNullOrEmpty(AltSerial) && t.StartsWith(AltSerial))
+                    ? AltSerial : Serial;
+                var parts = t.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                return parts.Length > 1 ? parts[1] : "unknown";
             }
             return "not_found";
         }
@@ -245,8 +253,9 @@ public sealed class AdbClient
     {
         var cmd = new List<string> { Exe };
         var first = args.FirstOrDefault();
-        if (!string.IsNullOrEmpty(Serial) && first != null && !NoSerial.Contains(first))
-            cmd.AddRange(new[] { "-s", Serial });
+        var useSerial = !string.IsNullOrEmpty(ActiveSerial) ? ActiveSerial : Serial;
+        if (!string.IsNullOrEmpty(useSerial) && first != null && !NoSerial.Contains(first))
+            cmd.AddRange(new[] { "-s", useSerial });
         cmd.AddRange(args);
         return cmd;
     }

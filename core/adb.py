@@ -10,11 +10,18 @@ from pathlib import Path
 
 
 class AdbClient:
-    def __init__(self, adb_exe: str | Path, host: str = "127.0.0.1", port: int = 5555):
+    def __init__(self, adb_exe: str | Path, host: str = "127.0.0.1", port: int = 5555,
+                 alt_serial: str | None = None):
         self.adb_exe = str(adb_exe)
         self.host = host
         self.port = port
         self.serial = f"{host}:{port}"
+        self.alt_serial = alt_serial or ""
+        # 最近一次探测到在线的 serial，命令执行优先使用
+        self.active_serial = ""
+
+    def _target(self) -> str:
+        return self.active_serial or self.serial
 
     # ---- 底层执行 ----
     def _run(self, args: list[str], timeout: int = 30, binary: bool = False) -> tuple[int, bytes, bytes]:
@@ -44,14 +51,20 @@ class AdbClient:
         rc, out, _ = self._run(["devices"])
         for line in self._text(out).splitlines():
             if self.serial in line:
-                parts = line.split()
-                return parts[1] if len(parts) > 1 else "unknown"
+                self.active_serial = self.serial
+            elif self.alt_serial and self.alt_serial in line:
+                self.active_serial = self.alt_serial
+            else:
+                continue
+            parts = line.split()
+            return parts[1] if len(parts) > 1 else "unknown"
+        self.active_serial = ""
         return "not_found"
 
     # ---- 权限 ----
     def root(self) -> tuple[int, str, str]:
         """adb root；仅 userdebug/AOSP 镜像可用，production build 会失败。"""
-        rc, out, err = self._run(["-s", self.serial, "root"])
+        rc, out, err = self._run(["-s", self._target(), "root"])
         return rc, self._text(out), self._text(err)
 
     def su_shell(self, cmd: str, timeout: int = 30) -> tuple[int, str, str]:
@@ -59,7 +72,7 @@ class AdbClient:
         if isinstance(cmd, list):
             cmd = " ".join(cmd)
         rc, out, err = self._run(
-            ["-s", self.serial, "shell", f"su -c '{cmd}'"], timeout=timeout,
+            ["-s", self._target(), "shell", f"su -c '{cmd}'"], timeout=timeout,
         )
         return rc, self._text(out), self._text(err)
 
@@ -72,7 +85,7 @@ class AdbClient:
     def shell(self, cmd: str | list[str], timeout: int = 30) -> tuple[int, str, str]:
         if isinstance(cmd, list):
             cmd = " ".join(cmd)
-        rc, out, err = self._run(["-s", self.serial, "shell", cmd], timeout=timeout)
+        rc, out, err = self._run(["-s", self._target(), "shell", cmd], timeout=timeout)
         return rc, self._text(out), self._text(err)
 
     def device_info(self) -> dict[str, str]:
@@ -88,13 +101,13 @@ class AdbClient:
     # ---- 文件传输 ----
     def push(self, local: str | Path, remote: str, timeout: int = 60) -> tuple[int, str, str]:
         rc, out, err = self._run(
-            ["-s", self.serial, "push", str(local), remote], timeout=timeout
+            ["-s", self._target(), "push", str(local), remote], timeout=timeout
         )
         return rc, self._text(out), self._text(err)
 
     def pull(self, remote: str, local: str | Path, timeout: int = 60) -> tuple[int, str, str]:
         rc, out, err = self._run(
-            ["-s", self.serial, "pull", remote, str(local)], timeout=timeout
+            ["-s", self._target(), "pull", remote, str(local)], timeout=timeout
         )
         return rc, self._text(out), self._text(err)
 
@@ -103,7 +116,7 @@ class AdbClient:
         local_path = Path(local_path)
         local_path.parent.mkdir(parents=True, exist_ok=True)
         proc = subprocess.run(
-            [self.adb_exe, "-s", self.serial, "exec-out", "screencap", "-p"],
+            [self.adb_exe, "-s", self._target(), "exec-out", "screencap", "-p"],
             capture_output=True,
             timeout=30,
         )

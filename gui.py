@@ -154,7 +154,9 @@ class BasePanel(ttk.Frame):
 class EmulatorPanel(BasePanel):
     def __init__(self, master, cfg):
         self.emu = EmulatorBackend(cfg)
-        super().__init__(master, cfg, lambda: AdbClient(self.emu.adb_exe, host=self.emu.host, port=self.emu.port))
+        super().__init__(master, cfg, lambda: AdbClient(self.emu.adb_exe, host=self.emu.host,
+                                                         port=self.emu.port,
+                                                         alt_serial=f"emulator-{self.emu.console_port}"))
 
     def _buttons(self, row) -> None:
         ttk.Button(row, text="启动(带窗口)", command=self.start).pack(side="left", padx=2)

@@ -27,7 +27,7 @@ public sealed class AppState
     {
         Cfg = LabConfig.Load();
         Emu = new EmulatorBackend(Cfg);
-        Adb = new AdbClient(Cfg.AdbExe, Cfg.Host, Cfg.AdbPort);
+        Adb = new AdbClient(Cfg.AdbExe, Cfg.Host, Cfg.AdbPort, Cfg.AdbSerialForConsole);
     }
 
     /// <summary>后台线程探测，回到 UI 线程触发 Updated。</summary>

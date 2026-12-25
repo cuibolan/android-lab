@@ -36,7 +36,8 @@ def _open() -> tuple[object, EmulatorBackend, AdbClient]:
     for w in cfg.sanity_check():
         print(f"[warn] {w}")
     b = EmulatorBackend(cfg)
-    return cfg, b, AdbClient(b.adb_exe, host=b.host, port=b.port)
+    return cfg, b, AdbClient(b.adb_exe, host=b.host, port=b.port,
+                             alt_serial=f"emulator-{b.console_port}")
 
 
 def cmd_doctor(args: argparse.Namespace) -> None:
