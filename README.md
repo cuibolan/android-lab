@@ -108,8 +108,9 @@ Play 镜像都是 user 构建（`ro.debuggable=0`），`adb root` / `su` 直接�
 本项目只做**薄编排**，不重写补丁逻辑：
 
 - 首次运行时把上游编排脚本 `avd-ksu.py` 按 release tag 缓存到 `tools/avd-root/<tag>/`（`tools/` 已 gitignore，**不进仓库、不进 Release zip**）；
-- 之后以子进程调用该脚本；ramdisk 补丁、资产下载、SHA256 校验都由上游完成；
-- 上游的 `.ko` / `ksud` / `ksuinit` 等产物在运行时由上游按需下载到它自己的缓存目录，本仓库不内置、不重分发。
+- `patch` 前由本层把所需资产（`.ko` / `ksud` / `ksuinit` / targets 表 / 校验和）按 tag 预取到 `tools/avd-root/assets/<version>/`，再以 `--assets-dir` 传给上游；上游在本地目录模式下直接读文件，不再回连大列表 API；
+- 之后以子进程调用该脚本；ramdisk 补丁、SHA256 校验都由上游完成；
+- 上游的 `.ko` / `ksud` / `ksuinit` / Manager APK 等产物在运行时按需下载到本地缓存，本仓库不内置、不重分发。
 
 ### 变体（`--variant`，默认 `finasu`）
 
@@ -130,10 +131,11 @@ python cli.py emu root patch           # 按当前镜像内核打补丁（自动
 python cli.py emu root restore         # 还原 stock ramdisk
 python cli.py emu root start           # 带补丁 ramdisk 启动 AVD
 python cli.py emu root --variant kernelsu-next --version v3.4.2 status   # 指定变体 / 版本
-python cli.py emu root --force patch    # 强制重新拉取上游脚本后再补丁
+python cli.py emu root --force patch    # 强制重新拉取上游脚本与资产后再补丁
+python cli.py emu root --no-allow-shell patch   # 不允许 shell 升 root（默认允许，adb su 才可用）
 ```
 
-上游其余子命令（`ksud` / `susfs` 等）与参数透传；`--variant` / `--version` / `--force` 由本层解析，不会再传给上游。
+`patch` 默认带 `--allow-shell`（允许 adb shell 升到 root，否则 LKM 虽加载、`su` 却不可用）；需要时用 `--no-allow-shell` 关闭。上游其余子命令（`ksud` / `susfs` 等）与参数透传；`--variant` / `--version` / `--force` / `--no-allow-shell` 由本层解析，不会再传给上游。
 
 > 上游仓库：[`imkamaran/avd-kernelsu-x86_64-MultiSU`](https://github.com/imkamaran/avd-kernelsu-x86_64-MultiSU)。补丁是否成功取决于镜像内核与上游目标表是否匹配；两套镜像的对应关系见 `core/avd_root.py` 的 `TARGET_BY_API`（a14 → `a14-api34-6.1`，a13 → `a13-api33-5.15`）。
 
@@ -162,7 +164,7 @@ core/
   emulator.py               官方 Emulator 后端（AVD 生命周期 + sysdir 同步）
   avd.py                    AVD 物化：config/avd/*.tmpl → sdk/avd/lab1.{ini,avd}
   images.py                 sys-img 直链推断、下载、解压、build.prop 校验
-  avd_root.py               root 编排：按需缓存上游 avd-ksu.py，子进程调用（LKM 方案）
+  avd_root.py               root 编排：按需缓存上游 avd-ksu.py 与资产，子进程调用（LKM 方案）
   sdk.py                    emulator / platform-tools 获取（sdkmanager 或直下 zip）
 app-winui/                  WinUI 3 桌面前端（C# / XAML，net9.0-windows10.0.19041.0）
   Services/                 AdbClient / EmulatorBackend / LabConfig / AvdProvisioner / AppState

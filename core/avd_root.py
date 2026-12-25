@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import subprocess
 import sys
 import urllib.request
@@ -186,6 +187,58 @@ def ensure_script(variant: str = DEFAULT_VARIANT, version: str | None = None,
     return dest, tag
 
 
+def host_triple() -> tuple[str, str]:
+    """对齐上游 host triple 判定，用于选当前平台的 ksud 二进制。"""
+    arch = "aarch64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
+    if sys.platform == "win32":
+        return "x86_64-pc-windows-gnu", ".exe"
+    if sys.platform == "darwin":
+        return f"{arch}-apple-darwin", ""
+    return f"{arch}-unknown-linux-musl", ""
+
+
+def prefetch_assets(variant: str, tag: str, force: bool = False) -> Path:
+    """把 patch 所需 release 资产预取到本地目录，供 `--assets-dir` 使用。
+
+    绕开上游脚本自身的 `/releases` 大列表端点（本机网络对该大响应偶发截断）：
+    本层按 tag 打单条详情拿资产清单，再把 targets 表、校验和、当前平台 ksud、
+    ksuinit、本项目支持目标（a13/a14）的 `.ko` 落到本地目录；上游 Assets 在 local
+    模式下直接读文件，不再回连 API。
+    """
+    rel = _release_detail(tag)
+    ver = version_tag(tag)
+    triple, ext = host_triple()
+    assets = {x["name"]: x for x in rel["assets"]}
+
+    # 本层只对接 TARGET_BY_API 里的镜像（a13/a14），其余 api 的 .ko 不预取。
+    supported = {"-".join(t.split("-")[:2]) for t in TARGET_BY_API.values()}
+    ko_names = [
+        n for n in assets
+        if n.endswith("_kernelsu.ko")
+        and "-".join(n.split("_")[0].split("-")[:2]) in supported
+    ]
+    wanted = [
+        "avd-targets.json",
+        "SHA256SUMS",
+        f"ksud-{variant}-{ver}-{triple}{ext}",
+        f"ksuinit-x86_64-{variant}-{ver}",
+        *ko_names,
+    ]
+
+    out = CACHE_DIR / "assets" / ver
+    out.mkdir(parents=True, exist_ok=True)
+    for name in wanted:
+        asset = assets.get(name)
+        if asset is None:
+            continue  # 个别变体缺 ksuinit/某平台 ksud，留给上游本地模式报错
+        dest = out / name
+        if dest.exists() and not force and dest.stat().st_size == asset["size"]:
+            continue
+        _download(asset["browser_download_url"], dest, expect=asset["size"])
+        print(f"  资产: {name}")
+    return out
+
+
 def version_tag(tag: str) -> str:
     """从 ``finasu-v1.8.0`` 拆出上游 patch/ksud 要的 ``v1.8.0``。"""
     return tag.split("-", 1)[1] if "-" in tag else tag
@@ -215,8 +268,10 @@ def run(script: Path, args: list[str], env: dict | None = None) -> int:
     return proc.returncode
 
 
-def patch_args(rest: list[str], variant: str, tag: str, avd: str | None = None) -> list[str]:
-    """自动补齐本层解析的参数：patch 补 --variant/--version；需要 AVD 的子命令补 --avd。"""
+def patch_args(rest: list[str], variant: str, tag: str, avd: str | None = None,
+               assets_dir: Path | None = None, allow_shell: bool = True) -> list[str]:
+    """自动补齐本层解析的参数：patch 补 --variant/--version/--assets-dir/--allow-shell；
+    需要 AVD 的子命令补 --avd。"""
     args = list(rest)
     if not args:
         return args
@@ -227,6 +282,10 @@ def patch_args(rest: list[str], variant: str, tag: str, avd: str | None = None) 
             args += ["--variant", variant]
         if "--version" not in args:
             args += ["--version", version_tag(tag)]
+        if assets_dir and "--assets-dir" not in args:
+            args += ["--assets-dir", str(assets_dir)]
+        if allow_shell and "--allow-shell" not in args:
+            args += ["--allow-shell"]
 
     if cmd in ("patch", "restore", "status", "start") and avd:
         if "--avd" not in args and "--image-dir" not in args:

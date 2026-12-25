@@ -246,7 +246,16 @@ def cmd_emu_root(args: argparse.Namespace) -> None:
         sys.exit(1)
 
     rest = [a for a in args.root_args if a]
-    rest = avdroot.patch_args(rest, args.variant, tag, b.avd)
+    assets_dir = None
+    try:
+        if rest and rest[0] == "patch":
+            assets_dir = avdroot.prefetch_assets(args.variant, tag, force=args.force)
+    except Exception as e:
+        print(f"  [失败] 资产预取: {type(e).__name__}: {e}")
+        sys.exit(1)
+
+    rest = avdroot.patch_args(rest, args.variant, tag, b.avd,
+                              assets_dir=assets_dir, allow_shell=not args.no_allow_shell)
     env = avdroot.env_for(b.sdk_root)
     sys.exit(avdroot.run(script, rest, env=env))
 
@@ -305,7 +314,9 @@ def build_parser() -> argparse.ArgumentParser:
     emroot.add_argument("--variant", choices=avdroot.VARIANTS, default=avdroot.DEFAULT_VARIANT,
                         help=f"root 变体，默认 {avdroot.DEFAULT_VARIANT}")
     emroot.add_argument("--version", help="上游版本号（不带前缀，如 v1.8.0），默认最新")
-    emroot.add_argument("--force", action="store_true", help="重新下载上游脚本")
+    emroot.add_argument("--force", action="store_true", help="重新下载上游脚本与资产")
+    emroot.add_argument("--no-allow-shell", action="store_true",
+                        help="patch 时不允许 shell 升 root（默认允许，adb su 才可用）")
     emroot.add_argument("root_args", nargs=argparse.REMAINDER,
                         help="透传给上游 avd-ksu.py 的参数：list / patch / restore / status / start / ksud / susfs")
 

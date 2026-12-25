@@ -15,6 +15,11 @@ runtime/gui-shot/
 runtime/*.log
 runtime/*.out
 runtime/*.txt
+runtime/*.png
+runtime/*.xml
+runtime/*.py
+!runtime/__init__.py
+!runtime/task.py
 *.log
 *.out
 
