@@ -160,6 +160,35 @@ def cmd_emu_shot(args: argparse.Namespace) -> None:
     print(f"截图 -> {path} (rc={rc})")
 
 
+def cmd_emu_shared(args: argparse.Namespace) -> None:
+    """主机 shared/ ↔ 设备 /sdcard/shared 双向同步（adb push/pull，非实时挂载）。"""
+    cfg, b, adb = _open()
+    if not b.running():
+        print("引擎未运行，先 emu start")
+        sys.exit(1)
+    adb.connect()
+    state = adb.state()
+    if state != "device":
+        print(f"设备未就绪（adb 状态: {state}）")
+        sys.exit(1)
+
+    local = cfg.shared_dir
+    remote = cfg.shared_remote
+    local.mkdir(parents=True, exist_ok=True)
+
+    if args.action == "push":
+        adb.ensure_remote_dir(remote)
+        print(f"推送主机 -> 设备：{local}  ->  {remote}")
+        rc, out, err = adb.push_dir(local, remote, timeout=300)
+        print(out or err)
+        sys.exit(rc)
+    else:
+        print(f"拉取设备 -> 主机：{remote}  ->  {local}")
+        rc, out, err = adb.pull_dir(remote, local, timeout=300)
+        print(out or err)
+        sys.exit(rc)
+
+
 def _write_sysdir(value: str) -> None:
     """把 emulator.sysdir 写回 lab.json，保持缩进与中文不转义。"""
     import json
@@ -329,6 +358,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     emshot = _em("shot", cmd_emu_shot, "截屏")
     emshot.add_argument("out")
+
+    emshared = _em("shared", cmd_emu_shared, "共享目录双向同步（主机 shared/ ↔ 设备 /sdcard/shared）")
+    emshared.add_argument("action", choices=["push", "pull"],
+                          help="push=主机→设备，pull=设备→主机")
 
     emprov = _em("provision", cmd_emu_provision, "下载并解压官方 sys-img（首次必做）")
     emprov.add_argument("key", nargs="?", help="lab.json 里 images 的键，如 a14 / a13")

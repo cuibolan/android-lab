@@ -28,6 +28,7 @@ public sealed partial class FilesPage : Page
     {
         InitializeComponent();
         PathBox.Text = _cwd;
+        SharedPathText.Text = $"共享目录：{_state.Cfg.SharedDir}  ↔  {_state.Cfg.SharedRemote}（手动双向同步，非实时挂载）";
         _state.Updated += OnStateChanged;
         Loaded += (_, _) => _ = NavigateAsync(_cwd);
     }
@@ -193,5 +194,48 @@ public sealed partial class FilesPage : Page
             : await Task.Run(() => _state.Adb.RemoveRemote(remote));
         App.MainWindow?.SetStatus("删除结果：" + (string.IsNullOrEmpty(r) ? "完成" : r));
         await NavigateAsync(_cwd);
+    }
+
+    // ---- 共享目录（主机 shared/ ↔ 设备 /sdcard/shared，adb 双向同步）----
+
+    private async void OnSharedPush(object sender, RoutedEventArgs e)
+    {
+        if (!_state.Ready) { App.MainWindow?.SetStatus("设备未连接，先在顶部「连接引擎」"); return; }
+        var local = _state.Cfg.SharedDir;
+        var remote = _state.Cfg.SharedRemote;
+        Directory.CreateDirectory(local);
+        App.MainWindow?.SetStatus("正在推送共享目录到设备…");
+        var msg = await Task.Run(() =>
+        {
+            try
+            {
+                _state.Adb.EnsureRemoteDir(remote);
+                return _state.Adb.PushDir(local, remote);
+            }
+            catch (Exception ex) { return "[失败] " + ex.Message; }
+        });
+        App.MainWindow?.SetStatus("推送共享目录：" + msg.Replace("\r", " ").Replace("\n", " ").Trim());
+    }
+
+    private async void OnSharedPull(object sender, RoutedEventArgs e)
+    {
+        if (!_state.Ready) { App.MainWindow?.SetStatus("设备未连接，先在顶部「连接引擎」"); return; }
+        var local = _state.Cfg.SharedDir;
+        var remote = _state.Cfg.SharedRemote;
+        Directory.CreateDirectory(local);
+        App.MainWindow?.SetStatus("正在从设备拉回共享目录…");
+        var msg = await Task.Run(() =>
+        {
+            try { return _state.Adb.PullDir(remote, local); }
+            catch (Exception ex) { return "[失败] " + ex.Message; }
+        });
+        App.MainWindow?.SetStatus("拉回共享目录：" + msg.Replace("\r", " ").Replace("\n", " ").Trim());
+    }
+
+    private void OnOpenShared(object sender, RoutedEventArgs e)
+    {
+        var local = _state.Cfg.SharedDir;
+        Directory.CreateDirectory(local);
+        AppState.OpenInExplorer(local);
     }
 }

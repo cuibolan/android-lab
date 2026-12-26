@@ -45,6 +45,18 @@ class Config:
     def root(self) -> dict:
         return self.raw.get("root", {})
 
+    # ---- 共享目录：host 目录 ↔ 设备 /sdcard/shared（adb 双向同步，非实时挂载）----
+    @property
+    def shared_dir(self) -> Path:
+        """主机侧共享目录，默认项目根下 shared/，可用 emulator.shared_dir 覆盖。"""
+        raw = self.emulator.get("shared_dir") or str(ROOT / "shared")
+        return Path(raw)
+
+    @property
+    def shared_remote(self) -> str:
+        """设备侧共享目录（固定 /sdcard/shared）。"""
+        return "/sdcard/shared"
+
     def sanity_check(self) -> list[str]:
         """返回缺失/异常项的告警列表（不抛异常，方便离线阅读）。"""
         warnings: list[str] = []

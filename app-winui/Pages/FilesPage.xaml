@@ -63,6 +63,21 @@
                 <CheckBox x:Name="RootBrowse" Grid.Column="4" Content="Root 浏览"
                           VerticalAlignment="Center" FontSize="12.5" />
             </Grid>
+
+            <Border Background="{ThemeResource AppCardBackgroundBrush}"
+                    BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1"
+                    CornerRadius="6" Padding="14,10">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock x:Name="SharedPathText" VerticalAlignment="Center"
+                               Style="{StaticResource AppCaptionStyle}" />
+                    <Button Content="推送到设备" Click="OnSharedPush"
+                            Padding="14,5" CornerRadius="4" />
+                    <Button Content="从设备拉回" Click="OnSharedPull"
+                            Padding="14,5" CornerRadius="4" />
+                    <Button Content="打开主机目录" Click="OnOpenShared"
+                            Padding="14,5" CornerRadius="4" />
+                </StackPanel>
+            </Border>
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="26,0,26,18">

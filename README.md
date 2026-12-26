@@ -43,7 +43,7 @@
 | ![诊断](docs/screenshots/diag.jpg) | ![关于](docs/screenshots/about.jpg) |
 | 8 项彩色状态卡：emulator / adb / AVD 配置 / 镜像路径 / ARM 转译 / 引擎进程 / adb 连接 / 端口 | 版本与运行时信息、构建时信息、第三方依赖致谢 |
 
-其余四页：**实例**（启停、wipe、清快照）、**文件**（浏览/推送/拉取/删除，可 Root）、**终端**（直跑 `adb shell`，可切 `su -c`）、**截图**（抓屏、复制、预览）。
+其余四页：**实例**（启停、wipe、清快照）、**文件**（浏览/推送/拉取/删除/共享目录，可 Root）、**终端**（直跑 `adb shell`，可切 `su -c`）、**截图**（抓屏、复制、预览）。
 
 ## 5 分钟跑起来
 
@@ -100,6 +100,15 @@ python cli.py emu start --gui --wipe
 ```
 
 `emulator.exe` 只认 AVD `config.ini` 里的 `image.sysdir.1`，不读 `lab.json`。控制层每次 `start` 会先同步，两边不一致时输出里会提示。
+
+## 共享目录
+
+主机 `shared/`（可用 `lab.json` 的 `emulator.shared_dir` 改路径）与设备 `/sdcard/shared/` 之间双向交换文件：
+
+- `python cli.py emu shared push`：把主机目录内容推到设备；`pull`：把设备目录内容拉回主机。
+- WinUI「文件」页有同款按钮：推送到设备 / 从设备拉回 / 打开主机目录。
+- 基于 `adb push/pull` 递归复制，**是手动同步，不是实时挂载**——改动一侧后要执行一次同步才会到另一侧。官方 Android Emulator 没有 VirtualBox 那种宿主机目录直挂 guest 的共享目录机制。
+- 目录复制走 `<dir>/.` 形式，避免在另一侧套出嵌套子目录；`shared/` 已 gitignore，不入库。
 
 ## Root（KernelSU/FinaSU）
 
@@ -175,6 +184,7 @@ python cli.py emu root --no-allow-shell patch   # 不允许 shell 升 root（默
 | `python cli.py emu shell <cmd>` / `su <cmd>` | 实例内执行 |
 | `python cli.py emu root [--variant …] [--version …] [--force] <子命令> …` | 编排上游 KernelSU/FinaSU 工具；`manager` 下载安装管理器 APK，见 Root 小节 |
 | `python cli.py emu shot <out.png>` | 截屏 |
+| `python cli.py emu shared push\|pull` | 共享目录双向同步：主机 `shared/` ↔ 设备 `/sdcard/shared/`（push=主机→设备，pull=设备→主机） |
 
 ## 目录结构
 

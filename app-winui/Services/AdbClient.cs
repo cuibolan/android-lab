@@ -216,6 +216,22 @@ public sealed class AdbClient
 
     public string PushFile(string local, string remote) => Run(new[] { "push", local, remote }, 300);
 
+    /// <summary>递归推送目录内容（`<dir>/.` 避免在设备侧套成嵌套子目录）。</summary>
+    public string PushDir(string local, string remote)
+    {
+        var localArg = local.Replace("\\", "/").TrimEnd('/') + "/.";
+        return Run(new[] { "push", localArg, remote.TrimEnd('/') + "/" }, 300);
+    }
+
+    /// <summary>递归拉取目录内容（`<dir>/.` 避免在主机侧套成嵌套子目录）。</summary>
+    public string PullDir(string remote, string local)
+    {
+        var remoteArg = remote.TrimEnd('/') + "/.";
+        return Run(new[] { "pull", remoteArg, local }, 300);
+    }
+
+    public string EnsureRemoteDir(string remote) => Shell($"mkdir -p {remote}", 20);
+
     // ---- 文件 ----
 
     public List<RemoteEntry> Ls(string remotePath)

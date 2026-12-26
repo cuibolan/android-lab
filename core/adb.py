@@ -143,6 +143,10 @@ class AdbClient:
         return rc, self._text(out), self._text(err)
 
     # ---- 文件传输 ----
+    def ensure_remote_dir(self, remote: str) -> tuple[int, str, str]:
+        """在设备侧递归创建目录。"""
+        return self.shell(f"mkdir -p {remote}")
+
     def push(self, local: str | Path, remote: str, timeout: int = 60) -> tuple[int, str, str]:
         rc, out, err = self._run(
             ["-s", self._target(), "push", str(local), remote], timeout=timeout
@@ -154,6 +158,16 @@ class AdbClient:
             ["-s", self._target(), "pull", remote, str(local)], timeout=timeout
         )
         return rc, self._text(out), self._text(err)
+
+    def push_dir(self, local: str | Path, remote: str, timeout: int = 300) -> tuple[int, str, str]:
+        """递归推送目录内容（用 `<dir>/.` 避免把 local 目录本身套成嵌套子目录）。"""
+        local_arg = str(Path(local)).replace("\\", "/").rstrip("/") + "/."
+        return self.push(local_arg, remote.rstrip("/") + "/", timeout)
+
+    def pull_dir(self, remote: str, local: str | Path, timeout: int = 300) -> tuple[int, str, str]:
+        """递归拉取目录内容（用 `<dir>/.` 避免在 host 侧套成嵌套子目录）。"""
+        remote_arg = remote.rstrip("/") + "/."
+        return self.pull(remote_arg, Path(local), timeout)
 
     def screenshot(self, local_path: str | Path) -> tuple[int, str]:
         """exec-out screencap 直写 PNG，避免 shell 重定向丢二进制。"""

@@ -36,6 +36,11 @@ public sealed class LabConfig
     public string Host { get; } = "127.0.0.1";
     public string AdbSerial => $"{Host}:{AdbPort}";
 
+    /// <summary>主机侧共享目录（adb 双向同步，非实时挂载）。</summary>
+    public string SharedDir { get; private set; } = "";
+    /// <summary>设备侧共享目录。</summary>
+    public string SharedRemote => "/sdcard/shared";
+
     public List<ImageEntry> Images { get; } = new();
 
     /// <summary>lab.json root 段：默认变体（空=finasu）与锁定版本（空=最新 stable）。</summary>
@@ -79,6 +84,7 @@ public sealed class LabConfig
                     cfg.MemoryMb = GetInt(em, "memory_mb", cfg.MemoryMb);
                     cfg.Cpus = GetInt(em, "cpus", cfg.Cpus);
                     cfg.Gpu = GetStr(em, "gpu", cfg.Gpu);
+                    cfg.SharedDir = GetStr(em, "shared_dir", Path.Combine(root, "shared"));
                 }
 
                 if (el.TryGetProperty("images", out var imgs) && imgs.ValueKind == JsonValueKind.Object)

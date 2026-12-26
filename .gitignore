@@ -23,6 +23,9 @@ runtime/*.py
 *.log
 *.out
 
+# ---- 主机/设备共享目录（本地交换文件，不入库）----
+shared/
+
 # ---- 本机配置（含绝对路径），参照 config/lab.example.json ----
 config/lab.json
 

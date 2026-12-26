@@ -12,6 +12,7 @@
     "memory_mb": 2048,
     "cpus": 2,
     "gpu": "swangle",
+    "shared_dir": "<可选，主机共享目录，默认项目下 shared，与设备 /sdcard/shared 双向同步>",
     "note": "官方 Android Emulator。sysdir 会在每次 start 时同步进 AVD 的 config.ini；换镜像必须删 snapshots 并 --wipe"
   },
   "images": {
