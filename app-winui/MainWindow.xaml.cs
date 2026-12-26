@@ -44,7 +44,7 @@ public sealed partial class MainWindow : Window
         ApplyWindowIcon();
         _ = LoadBrandIconAsync();
 
-        VersionBadge.Text = "v1.4.0";
+        VersionBadge.Text = "v1.4.1";
 
         // 调试用：LABWINUI_PAGE=apps/files/... 可直接打开指定页
         var startTag = Environment.GetEnvironmentVariable("LABWINUI_PAGE") ?? "home";

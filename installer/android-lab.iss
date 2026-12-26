@@ -3,7 +3,7 @@
 ; 只打包自包含 GUI 可执行；Python CLI、SDK、镜像均不随包（见 README）。
 
 #ifndef AppVersion
-  #define AppVersion "1.4.0"
+  #define AppVersion "1.4.1"
 #endif
 
 [Setup]
