@@ -36,6 +36,10 @@ public sealed class RootRunner
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
+        // 强制 Python 以 UTF-8 写标准输出/错误，与上面的 UTF-8 解码对齐；
+        // 否则 Windows 下 Python 默认按 locale（GBK）编码中文，按 UTF-8 读会乱码。
+        psi.EnvironmentVariables["PYTHONUTF8"] = "1";
+        psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
         psi.ArgumentList.Add("cli.py");
         psi.ArgumentList.Add("emu");
         psi.ArgumentList.Add("root");

@@ -4,15 +4,62 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="AndroidLab 引擎工具箱">
 
-    <Grid Background="{ThemeResource AppWindowBackgroundBrush}">
+    <Grid x:Name="RootGrid" Background="{ThemeResource AppWindowBackgroundBrush}">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <!-- 窗口标题栏：返回 + 图标 + 应用名 + 版本 -->
+        <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="12,8" ColumnSpacing="10"
+              Background="{ThemeResource AppWindowBackgroundBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Button x:Name="BackButton" Grid.Column="0" Click="OnBackClicked"
+                    VerticalAlignment="Center" Background="Transparent" BorderThickness="0"
+                    ToolTipService.ToolTip="回到首页">
+                <SymbolIcon Symbol="Back" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+            </Button>
+            <Image x:Name="BrandIcon" Grid.Column="1" Width="22" Height="22" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="引擎工具箱" FontSize="14" FontWeight="SemiBold"
+                           Foreground="{ThemeResource AppPrimaryTextBrush}" VerticalAlignment="Center" />
+                <TextBlock x:Name="VersionBadge" FontSize="12"
+                           Foreground="{ThemeResource AppSecondaryTextBrush}" VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 内容区工具条：全局动作 -->
+        <Grid Grid.Row="1" Padding="16,6" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button x:Name="ConnectButton" Grid.Column="1" Click="OnConnectEngine"
+                    VerticalAlignment="Center" Padding="14,6" CornerRadius="4">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE703;" FontSize="12" />
+                    <TextBlock x:Name="ConnectText" Text="连接引擎" FontSize="12.5" />
+                </StackPanel>
+            </Button>
+
+            <Button Grid.Column="2" Click="OnRefreshClick" VerticalAlignment="Center"
+                    Padding="9,6" CornerRadius="4" ToolTipService.ToolTip="刷新状态">
+                <FontIcon Glyph="&#xE72C;" FontSize="12" />
+            </Button>
+        </Grid>
+
         <NavigationView
             x:Name="Nav"
-            Grid.Row="0"
+            Grid.Row="2"
             PaneDisplayMode="Left"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="False"
@@ -22,23 +69,6 @@
             AlwaysShowHeader="False"
             Background="{ThemeResource AppCardBackgroundBrush}"
             SelectionChanged="OnNavSelectionChanged">
-
-            <NavigationView.PaneHeader>
-                <Grid Margin="2,12,0,14" ColumnSpacing="10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Image x:Name="PaneLogo" Grid.Column="0" Width="26" Height="26"
-                           VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
-                        <TextBlock Text="引擎工具箱" FontSize="13.5" FontWeight="SemiBold"
-                                   Foreground="{ThemeResource AppPrimaryTextBrush}" />
-                        <TextBlock x:Name="PaneVersion" Text="v1.0.0" FontSize="10.5"
-                                   Foreground="{ThemeResource AppTertiaryTextBrush}" />
-                    </StackPanel>
-                </Grid>
-            </NavigationView.PaneHeader>
 
             <NavigationView.MenuItems>
                 <NavigationViewItem Content="首页" Tag="home" IsSelected="True">
@@ -95,41 +125,11 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
 
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <!-- 内容区顶栏 -->
-                <Grid Grid.Row="0" Padding="26,0,26,0" Height="52" ColumnSpacing="8"
-                      BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="0,0,0,1">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <Button x:Name="ConnectButton" Grid.Column="1" Click="OnConnectEngine"
-                            VerticalAlignment="Center" Padding="14,6" CornerRadius="4">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE703;" FontSize="12" />
-                            <TextBlock x:Name="ConnectText" Text="连接引擎" FontSize="12.5" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Grid.Column="2" Click="OnRefreshClick" VerticalAlignment="Center"
-                            Padding="9,6" CornerRadius="4" ToolTipService.ToolTip="刷新状态">
-                        <FontIcon Glyph="&#xE72C;" FontSize="12" />
-                    </Button>
-                </Grid>
-
-                <Frame x:Name="ContentFrame" Grid.Row="1" Navigated="OnFrameNavigated" />
-            </Grid>
+            <Frame x:Name="ContentFrame" Navigated="OnFrameNavigated" />
         </NavigationView>
 
         <!-- 底部状态栏 -->
-        <Border Grid.Row="1" Background="{ThemeResource AppStatusBarBrush}"
+        <Border Grid.Row="3" Background="{ThemeResource AppStatusBarBrush}"
                 BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="0,1,0,0"
                 Padding="16,6">
             <Grid ColumnSpacing="12">
