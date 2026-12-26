@@ -8,7 +8,7 @@
 
 <sub>AndroidLab is a Windows Android lab console: a dependency-free Python control layer plus a WinUI 3 toolbox wrapping the official Android Emulator. GUI and CLI share the same backend. Windows x64 only.</sub>
 
-**[下载免安装包](https://github.com/cuibolan/android-lab/releases/latest)**（解压即用，自带 .NET 9 与 Windows App SDK 运行时） · [5 分钟跑起来](#5-分钟跑起来) · [命令行](#命令行)
+**[下载 Release 产物](https://github.com/cuibolan/android-lab/releases/latest)**：便携 zip（解压即用）或 Inno 安装包（装到用户目录，可建开始菜单/桌面快捷方式），均自带 .NET 9 与 Windows App SDK 运行时 · [5 分钟跑起来](#5-分钟跑起来) · [命令行](#命令行)
 
 ![首页](docs/screenshots/home.jpg)
 
@@ -88,7 +88,7 @@ python cli.py emu info        # 看 abilist 是不是 x86_64,arm64-v8a
 
 `start` 会做三件前置检查：`emulator.exe` 在不在、AVD 在不在（不在就按 `config/avd/*.tmpl` 现渲染一份）、`config.ini` 的 `image.sysdir.1` 是否与 `lab.json` 一致（不一致就改写）。所以从 clone 到看见桌面，中间没有一步需要点鼠标。
 
-**或者只用 GUI**：下载 [Release 免安装包](https://github.com/cuibolan/android-lab/releases/latest)，解压运行 `LabWinUI.exe`，点顶栏「连接引擎」。
+**或者只用 GUI**：从 [Release](https://github.com/cuibolan/android-lab/releases/latest) 下载便携 zip（解压运行 `LabWinUI.exe`）或安装包（Inno Setup，装到用户目录），启动后点顶栏「连接引擎」。安装包仅打包 GUI；Python CLI、SDK、镜像不随包。
 
 ## 切换镜像
 

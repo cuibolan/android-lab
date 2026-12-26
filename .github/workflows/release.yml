@@ -25,7 +25,19 @@ jobs:
           -p:PublishSingleFile=false
           -o dist/LabWinUI
 
-      - name: 打包 zip
+      - name: 安装 Inno Setup 7
+        shell: pwsh
+        run: |
+          winget install -e --id JRSoftware.InnoSetup.7 --silent `
+            --accept-package-agreements --accept-source-agreements
+          $iscc = @(
+            "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw "未找到 ISCC.exe" }
+          "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: 打包便携 zip
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
@@ -35,13 +47,30 @@ jobs:
           "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Get-Item $zip | Select-Object Name, Length
 
+      - name: 编译安装包（Inno Setup）
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          if (-not $ver) { $ver = '1.0.0' }
+          & $env:ISCC /DAppVersion=$ver installer/android-lab.iss
+          $setup = "dist/android-$ver-win-x64-setup.exe"
+          if (-not (Test-Path $setup)) { throw "安装包未生成: $setup" }
+          "SETUP=$setup" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-Item $setup | Select-Object Name, Length
+
       - name: 附到 Release
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ env.ZIP }}
+          files: |
+            ${{ env.ZIP }}
+            ${{ env.SETUP }}
           generate_release_notes: true
           body: |
-            Windows x64 免安装包：解压后直接运行 `LabWinUI.exe`（自带 .NET 与 Windows App SDK 运行时）。
+            提供两种 Windows x64 产物，均为自包含离线包（自带 .NET 与 Windows App SDK 运行时）：
+
+            - **便携 zip**：解压后直接运行 `LabWinUI.exe`，不写入系统目录。
+            **安装包 `.exe`**：Inno Setup 安装到用户目录，可创建开始菜单/桌面快捷方式。
+            安装包仅打包 GUI；Python CLI、SDK、镜像均不随包。
 
             首次使用还需要两样外部资源，仓库不内置（Google 产物由使用者自行下载、受其条款约束）：
 

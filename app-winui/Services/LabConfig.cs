@@ -151,7 +151,12 @@ public sealed class LabConfig
                 return dir.FullName;
             dir = dir.Parent;
         }
-        return @"D:\WSA\Project1\android-lab";
+        // 安装版没有仓库目录：落到用户可写数据目录，避免写死开发机绝对路径。
+        var data = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AndroidLab");
+        Directory.CreateDirectory(data);
+        return data;
     }
 
     private static string GetStr(JsonElement el, string name, string def) =>
