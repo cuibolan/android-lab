@@ -86,7 +86,13 @@ adb/脚本封装，镜像本身可替换。
 ## 启动参数要点
 - `-no-boot-anim`：关引导动画（之前被引导动画慢卡住）
 - `-no-metrics`、`-no-snapshot-load`：不加载旧快照，但退出仍允许存新快照
-- `-gpu swangle`：软件渲染兜底；核显可用时可试 `host`
+- `-gpu swangle`：SwiftShader 软件渲染兜底，稳定；`-gpu host`：走主机 GPU 硬件加速
+- GPU/加速实测（本机 Intel UHD Graphics 730 核显，驱动 32.0.101.7088，emulator 37.3.8）：
+  - CPU 虚拟化：日志 `WHPX ... accelerator is operational`，正常。
+  - `host` 后端：日志绑定 `Intel(R) UHD Graphics 730`、GLES 3.0，`hasSufficientHwGpu` 通过，干净 userdata 下可正常 boot、device online。
+  - `UpdateLayeredWindowIndirect failed（连到系统上的设备没有发挥作用）` 是分层窗口绘制警告，非致命，不影响 boot。
+  - 若实例反复 offline、guest 无内核输出，多为 userdata/快照被强杀污染，先 `emu start --gui --wipe` 冷启动；勿先归因 GPU 后端。
+  - 核显性能有限，host 与 swangle 在日常界面差距不大；驱动异常回退 swangle 即可。
 - `-netdelay none -netspeed full`、`-dns-server 223.5.5.5,119.29.29.29`
 - 无头加 `-no-window`（控制层 `start` 默认无头，`--gui` 带窗口）
 
