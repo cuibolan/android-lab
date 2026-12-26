@@ -140,6 +140,19 @@ python cli.py emu root --no-allow-shell patch   # 不允许 shell 升 root（默
 
 > 上游仓库：[`imkamaran/avd-kernelsu-x86_64-MultiSU`](https://github.com/imkamaran/avd-kernelsu-x86_64-MultiSU)。补丁是否成功取决于镜像内核与上游目标表是否匹配；两套镜像的对应关系见 `core/avd_root.py` 的 `TARGET_BY_API`（a14 → `a14-api34-6.1`，a13 → `a13-api33-5.15`）。
 
+### 为什么不走 Magisk ramdisk 补丁
+
+官方模拟器（Google APIs / Play x86_64）上，Magisk 修补 ramdisk / boot 镜像在多个版本上报错，上游 issue 已记录：
+
+| 现象 | 受影响版本 | 环境 | 出处 |
+|---|---|---|---|
+| `! Unsupported/Unknown image format`，安装失败 | v29.0、v27.0 | API 34 / API 33 Google APIs x86_64 模拟器（Pixel 4 镜像） | [topjohnwu/Magisk#9101](https://github.com/topjohnwu/Magisk/issues/9101) |
+| 误判 `Ramdisk: No`，写 `magisk_patched.img` 失败 | v27.1+（含 v28.1）；v27.0 正常 | MEmu Android 12 x86_64（特定模拟器/环境） | [#8816](https://github.com/topjohnwu/Magisk/issues/8816)、[#8819](https://github.com/topjohnwu/Magisk/issues/8819) |
+
+- **镜像格式报错的归因**：当 boot 镜像只含 header + ramdisk、文件未按页对齐时，`magiskboot` 解析偏移对齐后会越过文件尾，被越界断言中止（见 [#7733](https://github.com/topjohnwu/Magisk/issues/7733)，相关 commit `c97ab690`，26.1 之后引入的检查）；模拟器 ramdisk 体积小、对齐方式与真机 `boot.img` 不同，容易踩到。即便是 v27.0，在 API 34 模拟器上也未能幸免。
+- **Ramdisk 检测误判是环境相关**：同一台 MEmu 上 v28.1 在 Android 9 可正常识别 `Ramdisk: Yes`，仅 Android 12 失败；并非所有 x86_64 模拟器都复现。
+- 综合来看，Magisk 在 x86_64 模拟器上的兼容性随版本 / 环境波动较大，不作为本项目的 root 路线；这里改走上游 LKM（KernelSU / FinaSU）方案。
+
 ## 命令行
 
 | 命令 | 作用 |
@@ -187,7 +200,7 @@ docs/                       排查笔记、截图、ApkStart 源码对照
 | 换镜像后一直卡引导 / 反复重启 | 旧 userdata 的 APEX 与新镜像不兼容，必须 `--wipe` |
 | 换了 `sysdir` 但起来的还是旧系统 | AVD `config.ini` 的 `image.sysdir.1` 没跟着变；本项目 `start` 会自动同步 |
 | `abilist` 里没有 `arm64-v8a` | 一是镜像本身不带（API33 r09 就是这样），二是从旧快照恢复；先删 snapshots 再验 |
-| `adb root` 被拒 | Play 镜像是 user 构建，`ro.debuggable=0`；要 root 得换 `google_apis`（非 Play）tag 或走 Magisk ramdisk 补丁 |
+| `adb root` 被拒 | Play 镜像是 user 构建，`ro.debuggable=0`；要 root 需换 `google_apis`（非 Play）tag，或走本项目的 LKM 方案。Magisk ramdisk 补丁在 x86_64 模拟器上有版本兼容问题，见上文「为什么不走 Magisk ramdisk 补丁」 |
 | adb 设备 offline | 先等 `sys.boot_completed=1`（冷启动约 2 分钟） |
 | 引导动画慢 | `-no-boot-anim` 已默认开；首次冷启动仍慢属正常 |
 | WinUI 窗口里 emoji 是灰的 | Win10 19045 上 Segoe UI Emoji 不出彩色，改用 `SymbolIcon` 或自绘文本 |
