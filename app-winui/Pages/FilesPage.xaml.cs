@@ -75,11 +75,21 @@ public sealed partial class FilesPage : Page
 
         FileList.ItemsSource = rows;
         _loaded = true;
+
         if (rows.Count == 0 && _state.Adb.LastAccessDenied)
-            App.MainWindow?.SetStatus($"无权访问 {path}（Permission denied）" +
-                (asRoot ? "；root 身份也被拒绝" : "，可勾选「Root 浏览」后刷新"));
+        {
+            var tip = "无权访问 " + path + "（Permission denied）" +
+                (asRoot ? "；root 身份也被拒绝" : "，可勾选「Root 浏览」后刷新");
+            EmptyTip.Text = tip;
+            EmptyTip.Visibility = Visibility.Visible;
+            App.MainWindow?.SetStatus(tip);
+        }
         else
+        {
+            EmptyTip.Text = rows.Count == 0 ? "目录为空" : "";
+            EmptyTip.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             App.MainWindow?.SetStatus($"{path} · {rows.Count} 项");
+        }
     }
 
     private async void OnRootToggle(object sender, RoutedEventArgs e) => await NavigateAsync(_cwd);
