@@ -97,7 +97,7 @@ public sealed partial class HomePage : Page
     {
         if (_state.EngineRunning) return;
         App.MainWindow?.SetStatus("正在启动引擎…");
-        try { await Task.Run(() => _state.Emu.Start(headless: false)); }
+        try { await _state.StartEngineAsync(headless: false); }
         catch (Exception ex) { App.MainWindow?.SetStatus("启动失败：" + ex.Message); }
         await _state.RefreshAsync();
     }

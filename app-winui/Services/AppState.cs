@@ -48,6 +48,18 @@ public sealed class AppState
 
     public void Notify() => Updated?.Invoke();
 
+    /// <summary>启动实例；开机完成后校正 captive portal 探测端点，任何一步失败都不阻断启动。</summary>
+    public async Task StartEngineAsync(bool headless, bool wipe = false)
+    {
+        await Task.Run(() => Emu.Start(headless, wipe));
+        try
+        {
+            if (Adb.WaitBoot(120))
+                Adb.FixCaptivePortal();
+        }
+        catch { }
+    }
+
     public static void OpenInExplorer(string path)
     {
         try

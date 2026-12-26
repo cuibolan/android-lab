@@ -91,7 +91,7 @@ public sealed partial class DevicePage : Page
     {
         if (_state.EngineRunning) { App.MainWindow?.SetStatus("引擎已在运行"); return; }
         App.MainWindow?.SetStatus("正在启动引擎（带窗口）…");
-        try { await Task.Run(() => _state.Emu.Start(headless: false)); }
+        try { await _state.StartEngineAsync(headless: false); }
         catch (Exception ex) { App.MainWindow?.SetStatus("启动失败：" + ex.Message); }
         await RefreshAsync();
     }
@@ -100,7 +100,7 @@ public sealed partial class DevicePage : Page
     {
         if (_state.EngineRunning) { App.MainWindow?.SetStatus("引擎已在运行"); return; }
         App.MainWindow?.SetStatus("正在启动引擎（无头）…");
-        try { await Task.Run(() => _state.Emu.Start(headless: true)); }
+        try { await _state.StartEngineAsync(headless: true); }
         catch (Exception ex) { App.MainWindow?.SetStatus("启动失败：" + ex.Message); }
         await RefreshAsync();
     }
@@ -121,7 +121,7 @@ public sealed partial class DevicePage : Page
         if (_state.EngineRunning) await Task.Run(() => _state.Emu.Stop());
         try
         {
-            await Task.Run(() => _state.Emu.Start(headless: false, wipe: true));
+            await _state.StartEngineAsync(headless: false, wipe: true);
             App.MainWindow?.SetStatus("已发起冷启动，等待开机…");
         }
         catch (Exception ex)

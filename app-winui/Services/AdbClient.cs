@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace LabWinUI.Services;
 
@@ -30,6 +31,9 @@ public sealed class PackageEntry
 /// </summary>
 public sealed class AdbClient
 {
+    /// <summary>纯 IPv4 可达的 captive portal 204 探测端点（绕开 google.com 无效 v6 AAAA 导致的超时）。</summary>
+    public const string PortalProbeUrl = "http://connectivitycheck.gstatic.com/generate_204";
+
     public string Exe { get; }
     public string Host { get; }
     public int Port { get; }
@@ -101,6 +105,32 @@ public sealed class AdbClient
     }
 
     public string Shell(string cmd, int timeout = 30) => Run(new[] { "shell", cmd }, timeout);
+
+    /// <summary>轮询等待开机完成（sys.boot_completed=1），超时返回 false。</summary>
+    public bool WaitBoot(int timeoutSec = 120, int pollMs = 2000)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(timeoutSec);
+        while (DateTime.UtcNow < deadline)
+        {
+            try { Connect(); } catch { }
+            if (Prop("sys.boot_completed") == "1") return true;
+            Thread.Sleep(pollMs);
+        }
+        return false;
+    }
+
+    /// <summary>把 HTTPS / fallback 探测端点改到纯 v4 的 204 地址；无 root 时跳过。返回动作说明。</summary>
+    public string FixCaptivePortal()
+    {
+        var who = SuShell("id", 15);
+        if (!who.Contains("uid=0")) return "skipped (no root)";
+        foreach (var key in new[] { "captive_portal_https_url", "captive_portal_fallback_url" })
+            SuShell($"settings put global {key} {PortalProbeUrl}", 20);
+        SuShell("svc data disable", 20);
+        SuShell("svc data enable", 20);
+        return "applied";
+    }
+
 
     /// <summary>优先 su -c，失败退回 shell（Play 镜像无 root）。</summary>
     public string SuShell(string cmd, int timeout = 30)

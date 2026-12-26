@@ -210,6 +210,7 @@ docs/                       排查笔记、截图、ApkStart 源码对照
 | `abilist` 里没有 `arm64-v8a` | 一是镜像本身不带（API33 r09 就是这样），二是从旧快照恢复；先删 snapshots 再验 |
 | `adb root` 被拒 | Play 镜像是 user 构建，`ro.debuggable=0`；要 root 需换 `google_apis`（非 Play）tag，或走本项目的 LKM 方案。Magisk ramdisk 补丁在 x86_64 模拟器上有版本兼容问题，见上文「为什么不走 Magisk ramdisk 补丁」 |
 | adb 设备 offline | 先等 `sys.boot_completed=1`（冷启动约 2 分钟） |
+| 设置里提示「网络受限 / 无互联网」 | 模拟器无 IPv6 出站，而 `www.google.com` 的 AAAA 解析出无效 v6 地址，HTTPS/fallback 探测超时被判部分连通；HTTP（gstatic 204）其实正常。`start` 开机后会自动把 HTTPS/fallback 探测端点改到纯 v4 的 gstatic 204（需 root，无 root 镜像跳过）；`--wipe` 或新建 AVD 后设置随 userdata 重算，由下次启动自动重写 |
 | 引导动画慢 | `-no-boot-anim` 已默认开；首次冷启动仍慢属正常 |
 | WinUI 窗口里 emoji 是灰的 | Win10 19045 上 Segoe UI Emoji 不出彩色，改用 `SymbolIcon` 或自绘文本 |
 

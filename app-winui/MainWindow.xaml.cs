@@ -135,7 +135,7 @@ public sealed partial class MainWindow : Window
             {
                 StatusText.Text = "正在启动引擎…";
                 StatusDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AppWarnBrush"];
-                await Task.Run(() => _state.Emu.Start(headless: false));
+                await _state.StartEngineAsync(headless: false);
             }
 
             StatusText.Text = "正在连接 adb…";

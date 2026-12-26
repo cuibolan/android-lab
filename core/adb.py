@@ -6,7 +6,14 @@
 from __future__ import annotations
 
 import subprocess
+import time
 from pathlib import Path
+
+
+#: 纯 IPv4 可达的 captive portal 204 探测端点。
+#: Play 镜像默认探测 www.google.com，其 AAAA 可能是模拟器不可达的无效 v6；
+#: 模拟器无 IPv6 出站时 HTTPS/fallback 探测超时，被判「部分连通 / 受限」。
+PORTAL_PROBE_URL = "http://connectivitycheck.gstatic.com/generate_204"
 
 
 class AdbClient:
@@ -97,6 +104,32 @@ class AdbClient:
             rc, out, _ = self.shell(f"getprop {key}")
             info[key] = out
         return info
+
+    def wait_boot(self, timeout: int = 120, poll: int = 2) -> bool:
+        """轮询等待开机完成（sys.boot_completed=1），超时返回 False。"""
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            self.connect()
+            rc, out, _ = self.shell("getprop sys.boot_completed")
+            if rc == 0 and out.strip() == "1":
+                return True
+            time.sleep(poll)
+        return False
+
+    def fix_captive_portal(self) -> str:
+        """把 HTTPS / fallback 探测端点改到纯 v4 的 204 地址，绕开无效 v6 超时。
+
+        无 root 时跳过（user 镜像未 patch）。返回动作说明字符串。
+        """
+        rc, who, _ = self.su_shell("id")
+        if rc != 0 or "uid=0" not in who:
+            return "skipped (no root)"
+        for key in ("captive_portal_https_url", "captive_portal_fallback_url"):
+            self.su_shell(f"settings put global {key} {PORTAL_PROBE_URL}")
+        # 重连数据触发 NetworkMonitor 重新验证
+        self.su_shell("svc data disable")
+        self.su_shell("svc data enable")
+        return "applied"
 
     # ---- 安装 ----
     def install_apk(self, local: str | Path, reinstall: bool = True,

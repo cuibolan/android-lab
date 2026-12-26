@@ -92,13 +92,19 @@ def cmd_emu_status(args: argparse.Namespace) -> None:
 
 
 def cmd_emu_start(args: argparse.Namespace) -> None:
-    cfg, b, _ = _open()
+    cfg, b, adb = _open()
     rc, out, err = b.start(headless=not args.gui, wipe=args.wipe)
     print(f"启动 {b.avd} (rc={rc})")
     if out:
         print(out)
     if err:
         print(err, file=sys.stderr)
+    if rc == 0:
+        # 开机后校正 captive portal 探测端点；容错，不阻断启动。
+        if adb.wait_boot(timeout=120):
+            print(f"portal 探测端点: {adb.fix_captive_portal()}")
+        else:
+            print("[warn] 等待开机超时，跳过 portal 校正（可稍后 emu shell 检查）")
     sys.exit(rc)
 
 
