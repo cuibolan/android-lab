@@ -234,13 +234,24 @@ public sealed class AdbClient
 
     // ---- 文件 ----
 
-    public List<RemoteEntry> Ls(string remotePath)
+    /// <summary>最近一次列目录是否被权限拒绝（Permission denied）。</summary>
+    public bool LastAccessDenied { get; private set; }
+
+    public List<RemoteEntry> Ls(string remotePath, bool asRoot = false)
     {
         var list = new List<RemoteEntry>();
+        LastAccessDenied = false;
         // -L 解引用符号链接：/sdcard 这类指向目录的链接直接列出目标内容，而不是只显示链接本身
         string raw;
-        try { raw = Shell($"ls -laL {Quote(remotePath)}", 30); }
+        try
+        {
+            var cmd = $"ls -laL {Quote(remotePath)}";
+            raw = asRoot ? SuShell(cmd, 30) : Shell(cmd, 30);
+        }
         catch { return list; }
+
+        if (raw.Contains("Permission denied", StringComparison.OrdinalIgnoreCase))
+            LastAccessDenied = true;
 
         foreach (var line in raw.Split('\n'))
         {

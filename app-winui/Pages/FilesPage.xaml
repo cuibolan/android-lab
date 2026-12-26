@@ -61,7 +61,8 @@
                         Foreground="{ThemeResource AppDangerBrush}" />
 
                 <CheckBox x:Name="RootBrowse" Grid.Column="4" Content="Root 浏览"
-                          VerticalAlignment="Center" FontSize="12.5" />
+                          VerticalAlignment="Center" FontSize="12.5"
+                          Checked="OnRootToggle" Unchecked="OnRootToggle" />
             </Grid>
 
             <Border Background="{ThemeResource AppCardBackgroundBrush}"

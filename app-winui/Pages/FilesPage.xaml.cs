@@ -48,9 +48,10 @@ public sealed partial class FilesPage : Page
             return;
         }
 
+        var asRoot = RootBrowse.IsChecked == true;
         var entries = await Task.Run(() =>
         {
-            try { return _state.Adb.Ls(path); }
+            try { return _state.Adb.Ls(path, asRoot); }
             catch (Exception ex)
             {
                 App.MainWindow?.SetStatus("列目录失败：" + ex.Message);
@@ -74,8 +75,14 @@ public sealed partial class FilesPage : Page
 
         FileList.ItemsSource = rows;
         _loaded = true;
-        App.MainWindow?.SetStatus($"{path} · {rows.Count} 项");
+        if (rows.Count == 0 && _state.Adb.LastAccessDenied)
+            App.MainWindow?.SetStatus($"无权访问 {path}（Permission denied）" +
+                (asRoot ? "；root 身份也被拒绝" : "，可勾选「Root 浏览」后刷新"));
+        else
+            App.MainWindow?.SetStatus($"{path} · {rows.Count} 项");
     }
+
+    private async void OnRootToggle(object sender, RoutedEventArgs e) => await NavigateAsync(_cwd);
 
     private RemoteRow? Selected => FileList.SelectedItem as RemoteRow;
 
