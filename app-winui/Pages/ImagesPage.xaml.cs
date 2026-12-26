@@ -8,10 +8,13 @@ namespace LabWinUI.Pages;
 public sealed partial class ImagesPage : Page
 {
     private readonly AppState _state = AppState.Current;
+    private readonly CliRunner _runner;
+    private bool _busy;
 
     public ImagesPage()
     {
         InitializeComponent();
+        _runner = new CliRunner(_state.Cfg.ProjectRoot);
         Loaded += (_, _) => Render();
     }
 
@@ -119,20 +122,40 @@ public sealed partial class ImagesPage : Page
 
             Grid.SetColumn(info, 1);
 
+            var actions = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+
+            var dlBtn = new Button
+            {
+                Content = "下载",
+                Padding = new Thickness(14, 5, 14, 5),
+                CornerRadius = new CornerRadius(4),
+                VerticalAlignment = VerticalAlignment.Center,
+                IsEnabled = !_busy && !img.Exists,
+            };
+            dlBtn.Click += (_, _) => _ = DownloadImage(img);
+            actions.Children.Add(dlBtn);
+
             var btn = new Button
             {
                 Content = isCur ? "已启用" : "设为当前",
                 Padding = new Thickness(14, 5, 14, 5),
                 CornerRadius = new CornerRadius(4),
                 VerticalAlignment = VerticalAlignment.Center,
-                IsEnabled = !isCur && img.Exists,
+                IsEnabled = !isCur && img.Exists && !_busy,
             };
             btn.Click += (_, _) => SwitchTo(img);
-            Grid.SetColumn(btn, 2);
+            actions.Children.Add(btn);
+
+            Grid.SetColumn(actions, 2);
 
             grid.Children.Add(icon);
             grid.Children.Add(info);
-            grid.Children.Add(btn);
+            grid.Children.Add(actions);
             card.Child = grid;
             Cards.Children.Add(card);
         }
@@ -196,5 +219,43 @@ public sealed partial class ImagesPage : Page
         _state.Reload();
         Render();
         App.MainWindow?.SetStatus($"已切到 {img.Label}，请到「实例」页冷启动（wipe）");
+    }
+
+    private async Task DownloadImage(ImageEntry img)
+    {
+        if (_busy) return;
+        _busy = true;
+        Render();
+        OutputCard.Visibility = Visibility.Visible;
+        ClearOutput();
+        AppendOutput($"$ emu provision {img.Key}");
+        App.MainWindow?.SetStatus($"开始下载镜像 {img.Label}，请耐心等待…");
+        try
+        {
+            var progress = new Progress<string>(AppendOutput);
+            var result = await _runner.RunAsync(new[] { "emu", "provision", img.Key }, progress, timeout: 1800);
+            if (result.Code == 0) App.MainWindow?.SetStatus($"镜像 {img.Label} 已就绪");
+            else App.MainWindow?.SetStatus($"镜像 {img.Label} 下载失败（rc={result.Code}）");
+        }
+        catch (Exception ex)
+        {
+            AppendOutput("[异常] " + ex.Message);
+            App.MainWindow?.SetStatus("镜像下载失败：" + ex.Message);
+        }
+        finally
+        {
+            _busy = false;
+            _state.Reload();
+            Render();
+        }
+    }
+
+    private void ClearOutput() => OutputBox.Text = "";
+
+    private void AppendOutput(string line)
+    {
+        if (OutputBox.Text.Length > 0) OutputBox.Text += Environment.NewLine;
+        OutputBox.Text += line;
+        OutputScroll.ChangeView(null, OutputScroll.ScrollableHeight, null);
     }
 }

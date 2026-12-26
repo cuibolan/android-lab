@@ -7,14 +7,14 @@ namespace LabWinUI.Pages;
 public sealed partial class RootPage : Page
 {
     private readonly AppState _state = AppState.Current;
-    private readonly RootRunner _runner;
+    private readonly CliRunner _runner;
     private bool _loaded;
     private bool _busy;
 
     public RootPage()
     {
         InitializeComponent();
-        _runner = new RootRunner(_state.Cfg.ProjectRoot);
+        _runner = new CliRunner(_state.Cfg.ProjectRoot);
         // 变体默认取 lab.json root.variant，否则下拉第一项（finasu）。
         var preset = _state.Cfg.RootVariant;
         if (!string.IsNullOrEmpty(preset))
@@ -45,6 +45,9 @@ public sealed partial class RootPage : Page
     }
 
     private void OnStatus(object sender, RoutedEventArgs e) => _ = RunStatusAsync();
+
+    private async void OnList(object sender, RoutedEventArgs e) =>
+        await RunActionAsync("list", null, quiet: true);
 
     private async void OnPatch(object sender, RoutedEventArgs e)
     {
@@ -80,7 +83,7 @@ public sealed partial class RootPage : Page
         _busy = true;
         SetButtonsEnabled(false);
 
-        var args = new List<string> { "--variant", CurrentVariant };
+        var args = new List<string> { "emu", "root", "--variant", CurrentVariant };
         if (CurrentVersion.Length > 0) args.AddRange(new[] { "--version", CurrentVersion });
         if (ForceReFetch) args.Add("--force");
         if (!AllowShell) args.Add("--no-allow-shell");
@@ -119,6 +122,7 @@ public sealed partial class RootPage : Page
     private void SetButtonsEnabled(bool enabled)
     {
         StatusButton.IsEnabled = enabled;
+        ListButton.IsEnabled = enabled;
         PatchButton.IsEnabled = enabled;
         RestoreButton.IsEnabled = enabled;
         ManagerButton.IsEnabled = enabled;

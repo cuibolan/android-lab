@@ -77,6 +77,12 @@
                     <TextBlock Text="刷新状态" FontSize="12.5" />
                 </StackPanel>
             </Button>
+            <Button x:Name="ListButton" Click="OnList" Padding="14,6" CornerRadius="4">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE71D;" FontSize="12" />
+                    <TextBlock Text="列出清单" FontSize="12.5" />
+                </StackPanel>
+            </Button>
             <Button x:Name="PatchButton" Click="OnPatch" Padding="14,6" CornerRadius="4"
                     Style="{StaticResource AppDangerButtonStyle}">
                 <StackPanel Orientation="Horizontal" Spacing="6">

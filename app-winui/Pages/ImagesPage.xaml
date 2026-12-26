@@ -43,6 +43,19 @@
 
             <StackPanel x:Name="Cards" Spacing="10" />
 
+            <Border x:Name="OutputCard" Style="{StaticResource AppCardStyle}" Visibility="Collapsed">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="下载输出" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{ThemeResource AppPrimaryTextBrush}" />
+                    <ScrollViewer x:Name="OutputScroll" MaxHeight="180" VerticalScrollBarVisibility="Auto">
+                        <TextBox x:Name="OutputBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                 FontFamily="Consolas" FontSize="12" BorderThickness="0"
+                                 Background="Transparent" IsSpellCheckEnabled="False"
+                                 Foreground="{ThemeResource AppPrimaryTextBrush}" />
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+
             <Border Style="{StaticResource AppCardStyle}">
                 <StackPanel Spacing="6">
                     <TextBlock Text="切换镜像的正确姿势" FontSize="13" FontWeight="SemiBold" />

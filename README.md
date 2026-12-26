@@ -189,7 +189,7 @@ core/
   avd_root.py               root 编排：按需缓存上游 avd-ksu.py 与资产、管理器 APK，子进程调用（LKM 方案）
   sdk.py                    emulator / platform-tools 获取（sdkmanager 或直下 zip）
 app-winui/                  WinUI 3 桌面前端（C# / XAML，net9.0-windows10.0.19041.0）
-  Services/                 AdbClient / EmulatorBackend / LabConfig / AvdProvisioner / AppState / RootRunner
+  Services/                 AdbClient / EmulatorBackend / LabConfig / AvdProvisioner / AppState / CliRunner
   Pages/                    十页：首页 / 实例 / 应用管理 / 文件 / 终端 / 截图 / 镜像 / Root / 诊断 / 关于
   MainWindow.xaml(.cs)      NavigationView 骨架 + 顶栏 + 状态栏
 runtime/                    脚本任务与探针脚本

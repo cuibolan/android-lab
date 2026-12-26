@@ -39,12 +39,34 @@
                             <TextBlock Text="重启 ADB" FontSize="12.5" />
                         </StackPanel>
                     </Button>
+                    <Button x:Name="FetchSdkButton" Click="OnFetchSdk" Padding="12,6" CornerRadius="4">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE8B5;" FontSize="12" />
+                            <TextBlock Text="下载 SDK 组件" FontSize="12.5" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="Cards" Padding="26,18,26,30" Spacing="10" />
+            <StackPanel Padding="0,0,0,0" Spacing="10">
+                <StackPanel x:Name="Cards" Padding="26,18,26,30" Spacing="10" />
+
+                <Border x:Name="OutputCard" Style="{StaticResource AppCardStyle}" Visibility="Collapsed"
+                        Padding="26,12,26,20" Margin="0,0,0,20">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="下载输出" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{ThemeResource AppPrimaryTextBrush}" />
+                        <ScrollViewer x:Name="OutputScroll" MaxHeight="180" VerticalScrollBarVisibility="Auto">
+                            <TextBox x:Name="OutputBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                     FontFamily="Consolas" FontSize="12" BorderThickness="0"
+                                     Background="Transparent" IsSpellCheckEnabled="False"
+                                     Foreground="{ThemeResource AppPrimaryTextBrush}" />
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </ScrollViewer>
     </Grid>
 </Page>

@@ -4,24 +4,21 @@ using System.Text;
 namespace LabWinUI.Services;
 
 /// <summary>
-/// 调用 Python CLI 的 root 编排子命令（<c>emu root ...</c>），异步收集标准输出/错误。
-/// 编排逻辑仍在 Python core/avd_root.py，本层只起子进程、回填结果，不重复实现。
+/// 通用 CLI 子进程封装：起 <c>python cli.py &lt;args&gt;</c>，异步收集标准输出/错误。
+/// 下载、root 编排等较重逻辑都复用 Python 侧实现，本层只起进程、回填结果。
 /// </summary>
-public sealed class RootRunner
+public sealed class CliRunner
 {
     private readonly string _projectRoot;
 
-    public RootRunner(string projectRoot) => _projectRoot = projectRoot;
+    public CliRunner(string projectRoot) => _projectRoot = projectRoot;
 
     public record Result(int Code, string Output);
 
     /// <summary>
-    /// 执行 <c>python cli.py emu root [--variant &lt;v&gt;] &lt;subcmd&gt; ...</c>。
+    /// 执行 <c>python cli.py &lt;args&gt;</c>。<paramref name="args"/> 为 cli.py 之后的完整参数。
     /// </summary>
-    /// <param name="rootArgs">传给 <c>emu root</c> 的完整参数（含 --variant 与子命令）。</param>
-    /// <param name="progress">逐行回调，便于把输出实时刷到界面。</param>
-    /// <param name="timeout">超时秒数。</param>
-    public async Task<Result> RunAsync(IEnumerable<string> rootArgs,
+    public async Task<Result> RunAsync(IEnumerable<string> args,
                                        IProgress<string>? progress = null,
                                        int timeout = 300)
     {
@@ -41,9 +38,7 @@ public sealed class RootRunner
         psi.EnvironmentVariables["PYTHONUTF8"] = "1";
         psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
         psi.ArgumentList.Add("cli.py");
-        psi.ArgumentList.Add("emu");
-        psi.ArgumentList.Add("root");
-        foreach (var a in rootArgs) psi.ArgumentList.Add(a);
+        foreach (var a in args) psi.ArgumentList.Add(a);
 
         var sb = new StringBuilder();
         using var p = new Process { StartInfo = psi };

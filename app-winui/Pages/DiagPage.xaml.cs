@@ -9,11 +9,43 @@ namespace LabWinUI.Pages;
 public sealed partial class DiagPage : Page
 {
     private readonly AppState _state = AppState.Current;
+    private readonly CliRunner _runner;
+    private bool _busy;
 
     public DiagPage()
     {
         InitializeComponent();
+        _runner = new CliRunner(_state.Cfg.ProjectRoot);
         Loaded += (_, _) => _ = CheckAsync();
+    }
+
+    private async void OnFetchSdk(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        _busy = true;
+        FetchSdkButton.IsEnabled = false;
+        OutputCard.Visibility = Visibility.Visible;
+        ClearOutput();
+        AppendOutput("$ emu fetch-sdk");
+        App.MainWindow?.SetStatus("开始下载 SDK 组件（emulator / platform-tools）…");
+        try
+        {
+            var progress = new Progress<string>(AppendOutput);
+            var result = await _runner.RunAsync(new[] { "emu", "fetch-sdk" }, progress, timeout: 1800);
+            if (result.Code == 0) App.MainWindow?.SetStatus("SDK 组件已就绪");
+            else App.MainWindow?.SetStatus($"SDK 组件下载失败（rc={result.Code}）");
+        }
+        catch (Exception ex)
+        {
+            AppendOutput("[异常] " + ex.Message);
+            App.MainWindow?.SetStatus("SDK 下载失败：" + ex.Message);
+        }
+        finally
+        {
+            _busy = false;
+            FetchSdkButton.IsEnabled = true;
+            await CheckAsync();
+        }
     }
 
     private async void OnRecheck(object sender, RoutedEventArgs e) => await CheckAsync();
@@ -186,5 +218,14 @@ public sealed partial class DiagPage : Page
             Opacity = 0.95,
             Child = grid,
         };
+    }
+
+    private void ClearOutput() => OutputBox.Text = "";
+
+    private void AppendOutput(string line)
+    {
+        if (OutputBox.Text.Length > 0) OutputBox.Text += Environment.NewLine;
+        OutputBox.Text += line;
+        OutputScroll.ChangeView(null, OutputScroll.ScrollableHeight, null);
     }
 }
