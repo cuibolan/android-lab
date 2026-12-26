@@ -40,6 +40,11 @@ class Config:
     def images(self) -> dict:
         return self.raw.get("images", {})
 
+    # ---- root 默认变体 / 版本（lab.json 的 root 段；空值=最新 stable）----
+    @property
+    def root(self) -> dict:
+        return self.raw.get("root", {})
+
     def sanity_check(self) -> list[str]:
         """返回缺失/异常项的告警列表（不抛异常，方便离线阅读）。"""
         warnings: list[str] = []

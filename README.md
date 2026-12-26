@@ -112,6 +112,14 @@ Play 镜像都是 user 构建（`ro.debuggable=0`），`adb root` / `su` 直接�
 - 之后以子进程调用该脚本；ramdisk 补丁、SHA256 校验都由上游完成；
 - 上游的 `.ko` / `ksud` / `ksuinit` / Manager APK 等产物在运行时按需下载到本地缓存，本仓库不内置、不重分发。
 
+**版本与缓存**：默认拉最新非 prerelease；`--version vX.Y.Z`（或 lab.json `root.version`）可锁定版本。本地已有缓存则直接复用，`--force` 强制重取脚本与资产。变体/版本也可写进 `lab.json` 的 `root` 段，命令行参数优先。
+
+**启动与预校验**：
+
+- `root start` 自动追加 `--cold`（冷启动，不加载旧 Quick Boot 快照），保证补丁 ramdisk 生效；普通 `emu start` 与 GUI 启动同样默认不加载旧快照。
+- `patch` 前会比对当前镜像内核与缓存 targets 表；失配提前告警（建议 `--force` 重取资产），只提示、不阻断流程。
+- 脚本/资产/APK 已缓存时不联网；缓存缺失且网络不可达会明确提示"需联网后重取"，不会静默失败。
+
 ### 变体（`--variant`，默认 `finasu`）
 
 | 变体 | 说明 |
@@ -136,7 +144,7 @@ python cli.py emu root --force patch    # 强制重新拉取上游脚本与资�
 python cli.py emu root --no-allow-shell patch   # 不允许 shell 升 root（默认允许，adb su 才可用）
 ```
 
-`patch` 默认带 `--allow-shell`（允许 adb shell 升到 root，否则 LKM 虽加载、`su` 却不可用）；需要时用 `--no-allow-shell` 关闭。`manager` 为本层动作（不透传上游）：把对应变体管理器 APK 运行时下载到 `tools/avd-root/managers/<version>/` 再 `adb install -r`，目前仅接入 FinaSU 管理器（`LyraVoid/FinaSU`），其余变体请手动安装上游管理器；APK 不入库、不进 Release zip。上游其余子命令（`ksud` / `susfs` 等）与参数透传；`--variant` / `--version` / `--force` / `--no-allow-shell` 由本层解析，不会再传给上游。WinUI 工具箱的「Root」页提供同款操作入口。
+`patch` 默认带 `--allow-shell`（允许 adb shell 升到 root，否则 LKM 虽加载、`su` 却不可用）；需要时用 `--no-allow-shell` 关闭。`manager` 为本层动作（不透传上游）：把对应变体管理器 APK 运行时下载到 `tools/avd-root/managers/<version>/` 再 `adb install -r`，目前仅接入 FinaSU 管理器（`LyraVoid/FinaSU`），其余变体请手动安装上游管理器；APK 不入库、不进 Release zip。上游其余子命令（`ksud` / `susfs` 等）与参数透传；`--variant` / `--version` / `--force` / `--no-allow-shell` 由本层解析，不会再传给上游。变体/版本缺省时取 `lab.json` 的 `root` 段，再回落默认 `finasu` / 最新 stable。WinUI 工具箱的「Root」页提供同款操作入口。
 
 > 上游仓库：[`imkamaran/avd-kernelsu-x86_64-MultiSU`](https://github.com/imkamaran/avd-kernelsu-x86_64-MultiSU)。补丁是否成功取决于镜像内核与上游目标表是否匹配；两套镜像的对应关系见 `core/avd_root.py` 的 `TARGET_BY_API`（a14 → `a14-api34-6.1`，a13 → `a13-api33-5.15`）。
 

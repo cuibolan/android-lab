@@ -31,5 +31,10 @@
       "arm_translation": false,
       "note": "对照镜像，abilist 只有 x86_64"
     }
+  },
+  "root": {
+    "variant": "finasu",
+    "version": "",
+    "note": "variant 可选 kernelsu / kernelsu-next / kernelsu-next-susfs / finasu / bakasu；version 留空取最新 stable，填 vX.Y.Z 可锁定版本；命令行 --variant/--version 优先于此配置"
   }
 }

@@ -235,26 +235,38 @@ def cmd_emu_provision(args: argparse.Namespace) -> None:
             print("   换镜像后首次启动请擦数据：python cli.py emu start --gui --wipe")
 
 
+def _root_fetch_hint(e: Exception, cached: bool) -> str:
+    """root 资产拉取失败后的分类提示：区分网络不可达与上游无此资产。"""
+    if avdroot.is_network_error(e):
+        if cached:
+            return "网络不可达；本地已有缓存，可离线沿用；--force 才会重新下载。"
+        return "网络不可达且本地未缓存 root 资产；请联网后重跑，--force 可强制重取。"
+    return "上游未提供对应资产：检查 --variant/--version 是否匹配，或先 --force 刷新 release 信息。"
+
+
 def cmd_emu_root(args: argparse.Namespace) -> None:
     """子进程调用上游 avd-ksu.py，按需下载最新版脚本到本地缓存。"""
     cfg = load_config()
     b = EmulatorBackend(cfg)
+    variant = args.variant or cfg.root.get("variant") or avdroot.DEFAULT_VARIANT
+    version = args.version or cfg.root.get("version") or None
     try:
-        script, tag = avdroot.ensure_script(args.variant, args.version, force=args.force)
-    except Exception as e:  # 网络、API 结构变化、资产缺失都可能挂
-        print(f"  [失败] {type(e).__name__}: {e}")
+        script, tag = avdroot.ensure_script(variant, version, force=args.force)
+    except Exception as e:
+        print(f"  [失败] 上游脚本: {type(e).__name__}: {e}\n"
+              f"  {_root_fetch_hint(e, avdroot.has_cached_script(variant))}")
         sys.exit(1)
 
     rest = [a for a in args.root_args if a]
+    ver = avdroot.version_tag(tag)
 
     # 本层动作：下载并安装管理器 APK（不传给上游脚本）。
     if rest and rest[0] == "manager":
         try:
-            apk = avdroot.ensure_manager_apk(
-                args.variant, avdroot.version_tag(tag), force=args.force
-            )
+            apk = avdroot.ensure_manager_apk(variant, ver, force=args.force)
         except Exception as e:
-            print(f"  [失败] 管理器 APK: {type(e).__name__}: {e}")
+            print(f"  [失败] 管理器 APK: {type(e).__name__}: {e}\n"
+                  f"  {_root_fetch_hint(e, avdroot.has_cached_manager(variant, ver))}")
             sys.exit(1)
         adb = AdbClient(b.adb_exe, host=b.host, port=b.port,
                         alt_serial=f"emulator-{b.console_port}")
@@ -266,12 +278,14 @@ def cmd_emu_root(args: argparse.Namespace) -> None:
     assets_dir = None
     try:
         if rest and rest[0] == "patch":
-            assets_dir = avdroot.prefetch_assets(args.variant, tag, force=args.force)
+            assets_dir = avdroot.prefetch_assets(variant, tag, force=args.force)
+            avdroot.verify_target(b.sysdir, assets_dir)
     except Exception as e:
-        print(f"  [失败] 资产预取: {type(e).__name__}: {e}")
+        print(f"  [失败] 资产预取: {type(e).__name__}: {e}\n"
+              f"  {_root_fetch_hint(e, avdroot.has_cached_assets(ver))}")
         sys.exit(1)
 
-    rest = avdroot.patch_args(rest, args.variant, tag, b.avd,
+    rest = avdroot.patch_args(rest, variant, tag, b.avd,
                               assets_dir=assets_dir, allow_shell=not args.no_allow_shell)
     env = avdroot.env_for(b.sdk_root)
     sys.exit(avdroot.run(script, rest, env=env))
@@ -328,9 +342,10 @@ def build_parser() -> argparse.ArgumentParser:
     emsdk.add_argument("--dry-run", action="store_true", help="只打印将要下载的东西")
 
     emroot = _em("root", cmd_emu_root, "KernelSU/FinaSU 等 root（子进程调用上游 avd-ksu.py）")
-    emroot.add_argument("--variant", choices=avdroot.VARIANTS, default=avdroot.DEFAULT_VARIANT,
-                        help=f"root 变体，默认 {avdroot.DEFAULT_VARIANT}")
-    emroot.add_argument("--version", help="上游版本号（不带前缀，如 v1.8.0），默认最新")
+    emroot.add_argument("--variant", choices=avdroot.VARIANTS, default=None,
+                        help=f"root 变体，默认 {avdroot.DEFAULT_VARIANT}（或 lab.json root.variant）")
+    emroot.add_argument("--version", default=None,
+                        help="上游版本号（不带前缀，如 v1.8.0），默认最新 stable（或 lab.json root.version）")
     emroot.add_argument("--force", action="store_true", help="重新下载上游脚本与资产")
     emroot.add_argument("--no-allow-shell", action="store_true",
                         help="patch 时不允许 shell 升 root（默认允许，adb su 才可用）")

@@ -18,8 +18,10 @@ from __future__ import annotations
 import json
 import os
 import platform
+import struct
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -298,6 +300,80 @@ def match_target(api: int) -> str:
     return TARGET_BY_API.get(int(api), "")
 
 
+def _kernel_release(kernel_path: Path) -> str:
+    """复刻上游 bzImage 解析：取内核版本字符串（HdrS 偏移）；读不到返回空串。"""
+    try:
+        data = kernel_path.read_bytes()[:0x10000]
+        if data[0x202:0x206] != b"HdrS":
+            return ""
+        off = struct.unpack_from("<H", data, 0x20E)[0] + 0x200
+        end = data.index(b"\0", off)
+        return data[off:end].decode(errors="replace").split(" ")[0]
+    except (OSError, ValueError, IndexError, struct.error):
+        return ""
+
+
+def verify_target(sysdir: Path | str, assets_dir: Path) -> bool:
+    """patch 前预校验当前镜像内核是否在缓存 targets 表内；仅提示，不阻断。
+
+    返回 True 表示匹配（或缺信息放行）；False 表示明确不匹配，已打印告警。
+    镜像内核随 SDK 更新可能变更，缓存的旧 ``.ko`` 会失配，这里提前提示。
+    """
+    sysdir = Path(sysdir) if sysdir else Path()
+    targets_file = assets_dir / "avd-targets.json"
+    if not sysdir.exists() or not targets_file.exists():
+        return True  # 缺信息，交给上游脚本判断
+    kernel = _kernel_release(sysdir / "kernel-ranchu")
+    if not kernel:
+        print("  [warn] 读不到镜像 kernel-ranchu 版本，跳过内核匹配预校验")
+        return True
+    try:
+        targets = json.loads(targets_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"  [warn] targets 表读取失败，跳过预校验：{e}")
+        return True
+    for t in targets.get("targets", []):
+        build_id = str(t.get("build_id", ""))
+        if kernel == t.get("kernel_release") or (
+            build_id and kernel.endswith("-ab" + build_id)
+        ):
+            print(f"  内核匹配：{kernel} -> {t.get('id')}")
+            return True
+    known = ", ".join(
+        f"{t.get('id')}: {t.get('kernel_release')}" for t in targets.get("targets", [])
+    )
+    print(f"  [warn] 当前镜像内核 {kernel} 不在缓存 targets 表内：\n    {known}")
+    print("  镜像内核可能已随 SDK 更新变更；建议 --force 重取资产后再 patch。")
+    return False
+
+
+# ---- 离线 / 缓存探测（供 CLI 给出友好报错）----
+def is_network_error(exc: Exception) -> bool:
+    """判断异常是否网络不可达类（DNS / 超时 / 断连 / SSL EOF / 代理拒绝）。"""
+    if isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError, OSError)):
+        return True
+    msg = str(exc).lower()
+    return any(k in msg for k in ("timed out", "timeout", "eof", "reset", "unreachable",
+                                  "ssl", "connection", "proxy", "temporary failure"))
+
+
+def has_cached_script(variant: str) -> bool:
+    """本地是否已有该变体的上游脚本缓存。"""
+    return _cached_script(variant) is not None
+
+
+def has_cached_assets(version: str) -> bool:
+    """本地是否已有该版本的 root 资产（targets 表 + 二进制）缓存。"""
+    d = CACHE_DIR / "assets" / version
+    return d.exists() and (d / "avd-targets.json").exists()
+
+
+def has_cached_manager(variant: str, version: str) -> bool:
+    """本地是否已有该变体/版本的管理器 APK 缓存。"""
+    d = CACHE_DIR / "managers" / version
+    return d.exists() and next(d.glob("*-release.apk"), None) is not None
+
+
 # ---- 子进程调用 ----
 def env_for(sdk_root: Path) -> dict:
     """上游脚本靠这些环境变量找 SDK 与 AVD，对齐 EmulatorBackend 的 _env。"""
@@ -320,7 +396,7 @@ def run(script: Path, args: list[str], env: dict | None = None) -> int:
 def patch_args(rest: list[str], variant: str, tag: str, avd: str | None = None,
                assets_dir: Path | None = None, allow_shell: bool = True) -> list[str]:
     """自动补齐本层解析的参数：patch 补 --variant/--version/--assets-dir/--allow-shell；
-    需要 AVD 的子命令补 --avd。"""
+    需要 AVD 的子命令补 --avd；start 补 --cold（冷启动，不加载旧快照）。"""
     args = list(rest)
     if not args:
         return args
@@ -339,4 +415,11 @@ def patch_args(rest: list[str], variant: str, tag: str, avd: str | None = None,
     if cmd in ("patch", "restore", "status", "start") and avd:
         if "--avd" not in args and "--image-dir" not in args:
             args += ["--avd", avd]
+
+    if cmd == "start" and not any(
+        a in args for a in ("--cold", "--no-snapshot", "--no-snapshot-load",
+                             "--no-snapshot-save", "--wipe-data", "--wipe")
+    ):
+        # LKM 补丁依赖冷启动：加载旧 Quick Boot 快照会让补丁不生效。
+        args += ["--cold"]
     return args
