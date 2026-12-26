@@ -28,12 +28,12 @@ jobs:
       - name: 安装 Inno Setup 7
         shell: pwsh
         run: |
-          winget install -e --id JRSoftware.InnoSetup.7 --silent `
-            --accept-package-agreements --accept-source-agreements
-          $iscc = @(
-            "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
-            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe"
-          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          $url = "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe"
+          $inst = Join-Path $env:TEMP "innosetup.exe"
+          Invoke-WebRequest -Uri $url -OutFile $inst -UseBasicParsing
+          Start-Process -FilePath $inst -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR="C:\InnoSetup7"' -Wait
+          $iscc = Get-ChildItem -Path "C:\InnoSetup7" -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue |
+            Select-Object -First 1 -ExpandProperty FullName
           if (-not $iscc) { throw "未找到 ISCC.exe" }
           "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
