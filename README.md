@@ -144,7 +144,7 @@ python cli.py emu root --force patch    # 强制重新拉取上游脚本与资�
 python cli.py emu root --no-allow-shell patch   # 不允许 shell 升 root（默认允许，adb su 才可用）
 ```
 
-`patch` 默认带 `--allow-shell`（允许 adb shell 升到 root，否则 LKM 虽加载、`su` 却不可用）；需要时用 `--no-allow-shell` 关闭。`manager` 为本层动作（不透传上游）：把对应变体管理器 APK 运行时下载到 `tools/avd-root/managers/<version>/` 再 `adb install -r`，目前仅接入 FinaSU 管理器（`LyraVoid/FinaSU`），其余变体请手动安装上游管理器；APK 不入库、不进 Release zip。上游其余子命令（`ksud` / `susfs` 等）与参数透传；`--variant` / `--version` / `--force` / `--no-allow-shell` 由本层解析，不会再传给上游。变体/版本缺省时取 `lab.json` 的 `root` 段，再回落默认 `finasu` / 最新 stable。WinUI 工具箱的「Root」页提供同款操作入口。
+`patch` 默认带 `--allow-shell`（允许 adb shell 升到 root，否则 LKM 虽加载、`su` 却不可用）；需要时用 `--no-allow-shell` 关闭。`manager` 为本层动作（不透传上游）：把对应变体管理器 APK 运行时下载到 `tools/avd-root/managers/<version>/` 再 `adb install -r`，目前仅接入 FinaSU 管理器（`LyraVoid/FinaSU`），其余变体请手动安装上游管理器；APK 不入库、不进 Release zip。上游其余子命令（`ksud` / `susfs` 等）与参数透传；`--variant` / `--version` / `--force` / `--no-allow-shell` 由本层解析，不会再传给上游。变体/版本缺省时取 `lab.json` 的 `root` 段，再回落默认 `finasu` / 最新 stable。WinUI 工具箱的「Root」页提供同款操作入口：变体下拉、版本号锁定（留空=最新 stable）、「强制重取资产」「允许 shell 升 root」开关，以及「冷启动引擎」按钮（对应 `root start`）。
 
 > 上游仓库：[`imkamaran/avd-kernelsu-x86_64-MultiSU`](https://github.com/imkamaran/avd-kernelsu-x86_64-MultiSU)。补丁是否成功取决于镜像内核与上游目标表是否匹配；两套镜像的对应关系见 `core/avd_root.py` 的 `TARGET_BY_API`（a14 → `a14-api34-6.1`，a13 → `a13-api33-5.15`）。
 

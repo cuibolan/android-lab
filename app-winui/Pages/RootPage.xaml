@@ -10,6 +10,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -50,8 +51,26 @@
             </StackPanel>
         </Border>
 
+        <!-- 选项：版本锁定 / 强制重取 / 允许 shell -->
+        <Border Grid.Row="2" Style="{StaticResource AppCardStyle}">
+            <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="版本" FontSize="12.5" VerticalAlignment="Center"
+                               Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                    <TextBox x:Name="VersionBox" Width="140" PlaceholderText="最新 stable"
+                             FontSize="12.5" VerticalAlignment="Center"
+                             IsSpellCheckEnabled="False" />
+                </StackPanel>
+                <CheckBox x:Name="ForceBox" Content="强制重取资产" VerticalAlignment="Center"
+                          FontSize="12.5" />
+                <CheckBox x:Name="AllowShellBox" Content="允许 shell 升 root" IsChecked="True"
+                          VerticalAlignment="Center" FontSize="12.5"
+                          ToolTipService.ToolTip="关闭后 LKM 虽加载、adb su 不可用；对应 --no-allow-shell" />
+            </StackPanel>
+        </Border>
+
         <!-- 动作按钮 -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8">
             <Button x:Name="StatusButton" Click="OnStatus" Padding="14,6" CornerRadius="4">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon Glyph="&#xE72C;" FontSize="12" />
@@ -77,10 +96,16 @@
                     <TextBlock Text="安装管理器" FontSize="12.5" />
                 </StackPanel>
             </Button>
+            <Button x:Name="StartButton" Click="OnStart" Padding="14,6" CornerRadius="4">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE768;" FontSize="12" />
+                    <TextBlock Text="冷启动引擎" FontSize="12.5" />
+                </StackPanel>
+            </Button>
         </StackPanel>
 
         <!-- 输出 -->
-        <Border Grid.Row="3" Background="{ThemeResource AppPanelBackgroundBrush}"
+        <Border Grid.Row="4" Background="{ThemeResource AppPanelBackgroundBrush}"
                 BorderBrush="{ThemeResource AppStrokeBrush}" BorderThickness="1" CornerRadius="6">
             <ScrollViewer x:Name="OutputScroll" Padding="14,10" VerticalScrollBarVisibility="Auto">
                 <TextBox x:Name="OutputBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"

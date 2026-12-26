@@ -38,6 +38,10 @@ public sealed class LabConfig
 
     public List<ImageEntry> Images { get; } = new();
 
+    /// <summary>lab.json root 段：默认变体（空=finasu）与锁定版本（空=最新 stable）。</summary>
+    public string RootVariant { get; private set; } = "";
+    public string RootVersion { get; private set; } = "";
+
     public string AdbSerialForConsole => $"emulator-{ConsolePort}";
     public string AvdDir => Path.Combine(SdkRoot, "avd", $"{Avd}.avd");
     public string AvdConfigIni => Path.Combine(AvdDir, "config.ini");
@@ -94,6 +98,12 @@ public sealed class LabConfig
                         });
                     }
                     cfg.Images.Sort((x, y) => y.Api.CompareTo(x.Api));
+                }
+
+                if (el.TryGetProperty("root", out var rootEl) && rootEl.ValueKind == JsonValueKind.Object)
+                {
+                    cfg.RootVariant = GetStr(rootEl, "variant", "");
+                    cfg.RootVersion = GetStr(rootEl, "version", "");
                 }
 
                 var sdkAdb = Path.Combine(cfg.SdkRoot, "platform-tools", "adb.exe");

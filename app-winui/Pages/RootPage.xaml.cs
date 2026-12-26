@@ -15,6 +15,14 @@ public sealed partial class RootPage : Page
     {
         InitializeComponent();
         _runner = new RootRunner(_state.Cfg.ProjectRoot);
+        // 变体默认取 lab.json root.variant，否则下拉第一项（finasu）。
+        var preset = _state.Cfg.RootVariant;
+        if (!string.IsNullOrEmpty(preset))
+        {
+            foreach (ComboBoxItem item in VariantBox.Items)
+                if ((string)item.Tag == preset) { VariantBox.SelectedItem = item; break; }
+        }
+        VersionBox.Text = _state.Cfg.RootVersion;
         Loaded += (_, _) =>
         {
             _loaded = true;
@@ -24,6 +32,12 @@ public sealed partial class RootPage : Page
 
     private string CurrentVariant =>
         (VariantBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "finasu";
+
+    private string CurrentVersion => (VersionBox.Text ?? "").Trim();
+
+    private bool ForceReFetch => ForceBox.IsChecked == true;
+
+    private bool AllowShell => AllowShellBox.IsChecked == true;
 
     private void OnVariantChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -55,6 +69,9 @@ public sealed partial class RootPage : Page
     private async void OnManager(object sender, RoutedEventArgs e) =>
         await RunActionAsync("manager", "管理器已下载并安装到设备。");
 
+    private async void OnStart(object sender, RoutedEventArgs e) =>
+        await RunActionAsync("start", "已冷启动引擎（不加载旧快照）。");
+
     private async Task RunStatusAsync() => await RunActionAsync("status", null, quiet: true);
 
     private async Task RunActionAsync(string subcmd, string? doneText, bool quiet = false)
@@ -62,9 +79,14 @@ public sealed partial class RootPage : Page
         if (_busy) return;
         _busy = true;
         SetButtonsEnabled(false);
-        AppendOutput($"$ emu root --variant {CurrentVariant} {subcmd}");
 
-        var args = new List<string> { "--variant", CurrentVariant, subcmd };
+        var args = new List<string> { "--variant", CurrentVariant };
+        if (CurrentVersion.Length > 0) args.AddRange(new[] { "--version", CurrentVersion });
+        if (ForceReFetch) args.Add("--force");
+        if (!AllowShell) args.Add("--no-allow-shell");
+        args.Add(subcmd);
+
+        AppendOutput($"$ emu root {string.Join(" ", args)}");
         var progress = new Progress<string>(AppendOutput);
         try
         {
@@ -100,7 +122,11 @@ public sealed partial class RootPage : Page
         PatchButton.IsEnabled = enabled;
         RestoreButton.IsEnabled = enabled;
         ManagerButton.IsEnabled = enabled;
+        StartButton.IsEnabled = enabled;
         VariantBox.IsEnabled = enabled;
+        VersionBox.IsEnabled = enabled;
+        ForceBox.IsEnabled = enabled;
+        AllowShellBox.IsEnabled = enabled;
     }
 
     private void AppendOutput(string line)
