@@ -131,13 +131,13 @@ Play 镜像都是 user 构建（`ro.debuggable=0`），`adb root` / `su` 直接�
 
 ### 变体（`--variant`，默认 `finasu`）
 
-| 变体 | 说明 |
-|---|---|
-| `finasu` | FinaSU，默认首选，stable |
-| `kernelsu` | KernelSU 官方 |
-| `kernelsu-next` | KernelSU-Next |
-| `kernelsu-next-susfs` | KernelSU-Next + SUSFS |
-| `bakasu` | BakaSU（prerelease） |
+| 变体 | 说明 | 管理器来源 |
+|---|---|---|
+| `finasu` | FinaSU，默认首选，stable | 外部仓库 `LyraVoid/FinaSU` 同版本 release |
+| `kernelsu` | KernelSU 官方 | 外部仓库 `tiann/KernelSU` 同版本 release |
+| `kernelsu-next` | KernelSU-Next | 外部仓库 `KernelSU-Next/KernelSU-Next` 同版本 release（自动排除 spoofed 包） |
+| `kernelsu-next-susfs` | KernelSU-Next + SUSFS | 随 MultiSU 自身 root release 附带的 Next 管理器 |
+| `bakasu` | BakaSU（prerelease） | 随 MultiSU 自身 root release 附带的 BakaSU 管理器（优先 x86_64 包） |
 
 ### 常用命令
 
@@ -153,7 +153,9 @@ python cli.py emu root --force patch    # 强制重新拉取上游脚本与资�
 python cli.py emu root --no-allow-shell patch   # 不允许 shell 升 root（默认允许，adb su 才可用）
 ```
 
-`patch` 默认带 `--allow-shell`（允许 adb shell 升到 root，否则 LKM 虽加载、`su` 却不可用）；需要时用 `--no-allow-shell` 关闭。`manager` 为本层动作（不透传上游）：把对应变体管理器 APK 运行时下载到 `tools/avd-root/managers/<version>/` 再 `adb install -r`，目前仅接入 FinaSU 管理器（`LyraVoid/FinaSU`），其余变体请手动安装上游管理器；APK 不入库、不进 Release zip。上游其余子命令（`ksud` / `susfs` 等）与参数透传；`--variant` / `--version` / `--force` / `--no-allow-shell` 由本层解析，不会再传给上游。变体/版本缺省时取 `lab.json` 的 `root` 段，再回落默认 `finasu` / 最新 stable。WinUI 工具箱的「Root」页提供同款操作入口：变体下拉、版本号锁定（留空=最新 stable）、「强制重取资产」「允许 shell 升 root」开关，以及「冷启动引擎」按钮（对应 `root start`）。
+`patch` 默认带 `--allow-shell`（允许 adb shell 升到 root，否则 LKM 虽加载、`su` 却不可用）；需要时用 `--no-allow-shell` 关闭。`manager` 为本层动作（不透传上游）：把对应变体管理器 APK 运行时下载到 `tools/avd-root/managers/<version>/` 再 `adb install -r`。五个变体均已接入：FinaSU / KernelSU / KernelSU-Next 取自各自外部仓库同版本 release，SUSFS / BakaSU 取自 MultiSU 当前 root release 附带的 APK；挑选时自动排除 spoofed 包与 arm64/armv7/riscv/wear 等非 x86_64 包，优先 x86_64、其次 universal。APK 不入库、不进 Release zip。上游其余子命令（`ksud` / `susfs` 等）与参数透传；`--variant` / `--version` / `--force` / `--no-allow-shell` 由本层解析，不会再传给上游。变体/版本缺省时取 `lab.json` 的 `root` 段，再回落默认 `finasu` / 最新 stable。WinUI 工具箱的「Root」页提供同款操作入口：变体下拉、版本号锁定（留空=最新 stable）、「强制重取资产」「允许 shell 升 root」开关，以及「冷启动引擎」按钮（对应 `root start`）。
+
+**管理器激活时序（必要）**：`manager` 子命令只负责下载并安装 APK；装上后还需在带窗口的界面里**打开一次管理器**（FinaSU 显示 Working），由它把 `/data/adb/ksud` 落地并完成授权；随后**冷启动第二次**，`su` 才持久可用。无头/仅装 APK 而不打开管理器时，ksud 不会激活，表现为 `su: not found`。已在 a14（API34 r14）与 a13（API33 r09）上用 FinaSU v1.8.0 实测：两次冷启动后 `su -c id` 返回 `uid=0(root) gid=0(root) context=u:r:ksu:s0`。
 
 > 上游仓库：[`imkamaran/avd-kernelsu-x86_64-MultiSU`](https://github.com/imkamaran/avd-kernelsu-x86_64-MultiSU)。补丁是否成功取决于镜像内核与上游目标表是否匹配；两套镜像的对应关系见 `core/avd_root.py` 的 `TARGET_BY_API`（a14 → `a14-api34-6.1`，a13 → `a13-api33-5.15`）。
 
@@ -244,7 +246,7 @@ ApkStart 是 Windows 上的安卓应用运行器，基于 Google Android Emulato
 [MIT](LICENSE)，只覆盖本仓库的代码。第三方与上游项目的血缘、许可证分层与接入方式见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
 
 - **不分发第三方产物**：Android / Google APIs / Google Play 系统镜像、`emulator`、`platform-tools` 都是 Google 的产物，由使用者自行下载、受其条款约束，仓库里没有任何二进制。
-- **root 上游工具的许可分层**：`avd-ksu.py` 编排脚本及其文档为 Apache-2.0；上游补丁文件与内核模块（`.ko`）为 GPL-2.0-only；`ksud` / `ksuinit` 为 GPL-3.0-or-later；管理器 APK（FinaSU，[`LyraVoid/FinaSU`](https://github.com/LyraVoid/FinaSU)）为 GPL-3.0。本仓库以「子进程调用、运行时按需下载缓存」的方式接入，不把这些 GPL 产物内置进源码或 Release 包；具体以其上游仓库 LICENSE 为准。
+- **root 上游工具的许可分层**：`avd-ksu.py` 编排脚本及其文档为 Apache-2.0；上游补丁文件与内核模块（`.ko`）为 GPL-2.0-only；`ksud` / `ksuinit` 为 GPL-3.0-or-later；管理器 APK 为 GPL-3.0，运行时从 FinaSU（[`LyraVoid/FinaSU`](https://github.com/LyraVoid/FinaSU)）、KernelSU（[`tiann/KernelSU`](https://github.com/tiann/KernelSU)）、KernelSU-Next（[`KernelSU-Next/KernelSU-Next`](https://github.com/KernelSU-Next/KernelSU-Next)）、BakaSU（[`Baka-SU/BakaSU`](https://github.com/Baka-SU/BakaSU)）对应 Release 下载。本仓库以「子进程调用、运行时按需下载缓存」的方式接入，不把这些 GPL 产物内置进源码或 Release 包；具体以其上游仓库 LICENSE 为准。
 - **商标**：Android 机器人形象是 Google LLC 的商标，本项目图标为原创绘制，与 Google 无隶属或背书关系。
 - **用途**：仅供本机测试、开发与学习，不支持绕过应用风控、反作弊或版权保护。
 - **许可**：`fetch-sdk` 的 `sdkmanager` 路线会自动接受 Google SDK 的 license（`--licenses` 全 y）。执行该命令即视为你同意对应条款；不想授权就用 `--direct`，它只下载两个 zip，不签署任何东西。

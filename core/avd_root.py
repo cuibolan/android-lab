@@ -242,29 +242,57 @@ def prefetch_assets(variant: str, tag: str, force: bool = False) -> Path:
 
 
 # ---- 管理器 APK（与 root 工具分开发布，运行时按需下载缓存）----
-# 变体 → 管理器上游仓库；manager tag 与 root 版本同名（如 v1.8.0）。
-MANAGER_REPO = {"finasu": "LyraVoid/FinaSU"}
+# 外部仓库：manager APK 在该变体自己的 release，tag 与 root 版本同名（如 v1.8.0）。
+MANAGER_EXTERNAL_REPO = {
+    "finasu": "LyraVoid/FinaSU",
+    "kernelsu": "tiann/KernelSU",
+    "kernelsu-next": "KernelSU-Next/KernelSU-Next",
+}
+# 随 MultiSU 自身 root release 分发：APK 就在当前 root tag 的资产里，不在外部仓库。
+MANAGER_BUNDLED = {"kernelsu-next-susfs", "bakasu"}
+
+# 挑选 APK 时排除的非 x86_64 / 非通用架构与变体后缀。
+_MANAGER_SKIP_ARCH = ("arm64-v8a", "armeabi", "riscv", "wear")
 
 
-def manager_repo(variant: str) -> str:
-    """返回变体对应管理器 APK 的上游仓库；未接入则抛出提示。"""
-    repo = MANAGER_REPO.get(variant)
-    if not repo:
-        raise RuntimeError(
-            f"变体 {variant} 暂未接入管理器 APK 下载，请手动安装对应上游管理器"
-        )
-    return repo
+def _pick_manager_apk(assets: list[dict]) -> dict | None:
+    """从 release 资产里挑最合适的管理器 APK：优先 x86_64，其次 universal。
+
+    排除 spoofed 变体与 arm64/armv7/riscv/wear 等非 x86_64 包；返回 None 表示无可用候选。
+    """
+    def score(name: str) -> int:
+        n = name.lower()
+        if not n.endswith("-release.apk"):
+            return -1
+        if "spoofed" in n:
+            return -1
+        if any(a in n for a in _MANAGER_SKIP_ARCH):
+            return -1
+        if "x86_64" in n:
+            return 2
+        if "universal" in n:
+            return 1
+        return 0
+
+    best: dict | None = None
+    best_score = -1
+    for asset in assets:
+        s = score(asset["name"])
+        if s > best_score:
+            best, best_score = asset, s
+    return best
 
 
-def ensure_manager_apk(variant: str, version: str, force: bool = False) -> Path:
+def ensure_manager_apk(variant: str, version: str, force: bool = False,
+                      root_tag: str | None = None) -> Path:
     """下载并缓存对应变体的管理器 APK，返回本地路径。
 
-    ``version`` 为不带变体前缀的上游版本（如 ``v1.8.0``），manager 仓库 tag
-    同名；只挑 ``*-release.apk``，跳过 kernel-bundle.zip / 调试包。APK 不入库、
+    ``version`` 为不带变体前缀的上游版本（如 ``v1.8.0``）。外部仓库 manager tag 与
+    之同名；bundled 变体从 ``root_tag``（MultiSU 当前 release）的资产里挑 APK。
+    只挑 ``*-release.apk``，跳过 kernel-bundle.zip / 调试包 / 其他架构包。APK 不入库、
     不进 Release zip，仅落本地 ``tools/avd-root/managers/<version>/``。
     本地已缓存则直接复用，不再打 GitHub API（规避本机共享出口匿名限流）。
     """
-    repo = manager_repo(variant)
     dest_dir = CACHE_DIR / "managers" / version
     if not force:
         cached = next(dest_dir.glob("*-release.apk"), None)
@@ -272,12 +300,23 @@ def ensure_manager_apk(variant: str, version: str, force: bool = False) -> Path:
             print(f"  管理器 APK 已缓存：{cached}")
             return cached
 
-    rel = http_json(f"https://api.github.com/repos/{repo}/releases/tags/{version}")
-    apk = next((a for a in rel["assets"]
-                if a["name"].lower().endswith("-release.apk")), None)
+    if variant in MANAGER_EXTERNAL_REPO:
+        repo = MANAGER_EXTERNAL_REPO[variant]
+        rel = http_json(f"https://api.github.com/repos/{repo}/releases/tags/{version}")
+        apk = _pick_manager_apk(rel["assets"])
+    elif variant in MANAGER_BUNDLED:
+        if not root_tag:
+            raise RuntimeError(f"变体 {variant} 的 manager 随 root release 分发，缺少 root tag")
+        rel = _release_detail(root_tag)
+        apk = _pick_manager_apk(rel["assets"])
+    else:
+        raise RuntimeError(
+            f"变体 {variant} 暂未接入管理器 APK 下载，请手动安装对应上游管理器"
+        )
+
     if apk is None:
         raise RuntimeError(
-            f"release {rel['tag_name']} 里没有 release APK（资产："
+            f"release 里没有合适的 release APK（资产："
             f"{', '.join(a['name'] for a in rel['assets'])}）"
         )
 

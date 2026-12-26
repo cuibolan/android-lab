@@ -15,14 +15,14 @@
 | ApkStart | [RoutineMiku/apkstart](https://github.com/RoutineMiku/apkstart)（Gitee: `daily-miku/apkstart`） | MIT | 镜像选型、启动参数、root 路线的参考实现（思路借鉴，未复制源码） |
 | avd-kernelsu-x86_64-MultiSU | [imkamaran/avd-kernelsu-x86_64-MultiSU](https://github.com/imkamaran/avd-kernelsu-x86_64-MultiSU) | Apache-2.0（仓库整体 LICENSE）；其发布产物按各自上游血缘分层 | root 薄编排上游：编排脚本 `avd-ksu.py`、ramdisk 补丁、`.ko` / `ksud` / `ksuinit` |
 | FinaSU | [LyraVoid/FinaSU](https://github.com/LyraVoid/FinaSU) | GPL-3.0 | 可选的 root 管理器 APK（默认变体），运行时从其官方 Release 下载安装到设备 |
-| KernelSU / KernelSU-Next / SUSFS 等 | 各上游各自仓库 | 见各上游 LICENSE | 其余可选变体的内核模块与用户态组件 |
+| KernelSU / KernelSU-Next / SUSFS / BakaSU | 各上游各自仓库 | GPL-3.0 | 其余可选变体的内核模块、用户态组件与管理器 APK |
 
 ### root 产物许可分层（avd-kernelsu 上游发布物）
 
 - 编排脚本 `avd-ksu.py` 及其文档：Apache-2.0；
 - 补丁文件与内核模块（`.ko`）：GPL-2.0-only；
 - `ksud` / `ksuinit`：GPL-3.0-or-later；
-- 管理器 APK（FinaSU）：GPL-3.0，来自独立上游仓库 `LyraVoid/FinaSU`。
+- 管理器 APK：GPL-3.0，运行时从对应上游 Release 下载——FinaSU（[LyraVoid/FinaSU](https://github.com/LyraVoid/FinaSU)）、KernelSU（[tiann/KernelSU](https://github.com/tiann/KernelSU)）、KernelSU-Next（[KernelSU-Next/KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next)）、BakaSU（[Baka-SU/BakaSU](https://github.com/Baka-SU/BakaSU)）；SUSFS 变体复用 KernelSU-Next 管理器。
 
 > 以上分层以各上游仓库 LICENSE 为准；如上游更新，以其最新声明为准。
 

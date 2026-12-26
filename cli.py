@@ -298,7 +298,7 @@ def cmd_emu_root(args: argparse.Namespace) -> None:
     # 本层动作：下载并安装管理器 APK（不传给上游脚本）。
     if rest and rest[0] == "manager":
         try:
-            apk = avdroot.ensure_manager_apk(variant, ver, force=args.force)
+            apk = avdroot.ensure_manager_apk(variant, ver, force=args.force, root_tag=tag)
         except Exception as e:
             print(f"  [失败] 管理器 APK: {type(e).__name__}: {e}\n"
                   f"  {_root_fetch_hint(e, avdroot.has_cached_manager(variant, ver))}")
