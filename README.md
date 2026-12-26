@@ -209,10 +209,10 @@ ApkStart 是 Windows 上的安卓应用运行器，基于 Google Android Emulato
 
 ## License
 
-[MIT](LICENSE)，只覆盖本仓库的代码。
+[MIT](LICENSE)，只覆盖本仓库的代码。第三方与上游项目的血缘、许可证分层与接入方式见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
 
 - **不分发第三方产物**：Android / Google APIs / Google Play 系统镜像、`emulator`、`platform-tools` 都是 Google 的产物，由使用者自行下载、受其条款约束，仓库里没有任何二进制。
-- **root 上游工具的许可分层**：`avd-ksu.py` 编排脚本及其文档为 Apache-2.0；上游补丁文件与内核模块（`.ko`）为 GPL-2.0-only；`ksud` / `ksuinit` 为 GPL-3.0-or-later。本仓库以「子进程调用、运行时按需下载缓存」的方式接入，不把这些 GPL 产物内置进源码或 Release 包；具体以其上游仓库 LICENSE 为准。
+- **root 上游工具的许可分层**：`avd-ksu.py` 编排脚本及其文档为 Apache-2.0；上游补丁文件与内核模块（`.ko`）为 GPL-2.0-only；`ksud` / `ksuinit` 为 GPL-3.0-or-later；管理器 APK（FinaSU，[`LyraVoid/FinaSU`](https://github.com/LyraVoid/FinaSU)）为 GPL-3.0。本仓库以「子进程调用、运行时按需下载缓存」的方式接入，不把这些 GPL 产物内置进源码或 Release 包；具体以其上游仓库 LICENSE 为准。
 - **商标**：Android 机器人形象是 Google LLC 的商标，本项目图标为原创绘制，与 Google 无隶属或背书关系。
 - **用途**：仅供本机测试、开发与学习，不支持绕过应用风控、反作弊或版权保护。
 - **许可**：`fetch-sdk` 的 `sdkmanager` 路线会自动接受 Google SDK 的 license（`--licenses` 全 y）。执行该命令即视为你同意对应条款；不想授权就用 `--direct`，它只下载两个 zip，不签署任何东西。
