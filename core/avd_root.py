@@ -18,10 +18,12 @@ from __future__ import annotations
 import json
 import os
 import platform
+import socket
 import struct
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -30,6 +32,10 @@ from .config import ROOT
 REPO = "imkamaran/avd-kernelsu-x86_64-MultiSU"
 CACHE_DIR = ROOT / "tools" / "avd-root"
 SCRIPT_NAME = "avd-ksu.py"
+
+# 代理探测结果缓存：_UNSET 表示未探测；None 表示无代理（直连）；其余为 http://host:port
+_PROXY_UNSET = object()
+_proxy_cached: object = _PROXY_UNSET
 
 VARIANTS = ("kernelsu", "kernelsu-next", "kernelsu-next-susfs", "finasu", "bakasu")
 DEFAULT_VARIANT = "finasu"
@@ -40,6 +46,103 @@ TARGET_BY_API = {
     33: "a13-api33-5.15",
     34: "a14-api34-6.1",
 }
+
+
+# ---- 本机代理探测 ----
+def _tcp_listening(host: str, port: int, timeout: float = 1.5) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def _proxy_reachable(proxy_url: str) -> bool:
+    """经代理对 GitHub 做一次短 HTTPS 探测；能建立 HTTP 连接即视为可用（403 匿名限流也算通）。"""
+    try:
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url}))
+        req = urllib.request.Request(
+            "https://api.github.com",
+            headers={"User-Agent": "android-lab", "Accept": "application/vnd.github+json"})
+        with opener.open(req, timeout=5) as resp:
+            return 200 <= resp.status < 500
+    except Exception:
+        return False
+
+
+def _detect_proxy() -> str | None:
+    """返回可用代理 URL（http://host:port）；探测不到返回 None（走直连）。
+
+    顺序：环境变量 > Windows 注册表 ProxyServer（忽略其开关）> 常见本地端口。
+    每个候选先确认本地端口在监听，再经代理访问 GitHub 验证可达。结果一次性缓存。
+    """
+    global _proxy_cached
+    if _proxy_cached is not _PROXY_UNSET:
+        return None if _proxy_cached is None else str(_proxy_cached)
+
+    candidates: list[str] = []
+    for var in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
+        if os.environ.get(var):
+            candidates.append(os.environ[var])
+
+    if sys.platform == "win32":
+        try:
+            import winreg
+            key = winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Internet Settings")
+            try:
+                server, _ = winreg.QueryValueEx(key, "ProxyServer")
+                for part in str(server).split(";"):
+                    part = part.strip()
+                    if "=" in part:
+                        part = part.split("=", 1)[1]
+                    if part:
+                        candidates.append("http://" + part)
+            finally:
+                winreg.CloseKey(key)
+        except OSError:
+            pass
+
+    for p in ("7890", "7897", "7891", "10809", "10808", "1080", "8888"):
+        candidates.append(f"http://127.0.0.1:{p}")
+
+    seen: set[str] = set()
+    chosen: str | None = None
+    for cand in candidates:
+        if cand in seen:
+            continue
+        seen.add(cand)
+        parsed = urllib.parse.urlparse(cand if "://" in cand else "http://" + cand)
+        host, port = parsed.hostname, parsed.port
+        if not host or not port:
+            continue
+        if not _tcp_listening(host, port):
+            continue
+        if _proxy_reachable(cand):
+            chosen = cand
+            break
+
+    _proxy_cached = chosen
+    return chosen
+
+
+def _opener() -> urllib.request.OpenerDirector:
+    proxy = _detect_proxy()
+    if proxy:
+        return urllib.request.build_opener(
+            urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
+    return urllib.request.build_opener()
+
+
+def manual_hint(release_url: str, dest: Path, asset_label: str) -> None:
+    """自动下载失败后的手动兜底：给出 release 链接、落盘目录与复用说明。"""
+    print("  [手动兜底] 自动下载失败（网络不可达或超时），可改用浏览器下载：", flush=True)
+    print(f"    release 页面：{release_url}", flush=True)
+    print(f"  下载 {asset_label} 后放入目录：", flush=True)
+    print(f"    {dest.parent}", flush=True)
+    print("  文件放好后重新执行即可复用本地缓存，无需 --force。", flush=True)
 
 
 # ---- Release 解析 ----
@@ -54,14 +157,15 @@ def http_json(url: str, retries: int = 3) -> dict | list:
             tok = os.environ.get("GITHUB_TOKEN")
             if tok:
                 req.add_header("Authorization", f"Bearer {tok}")
-            with urllib.request.urlopen(req, timeout=60) as resp:
+            with _opener().open(req, timeout=60) as resp:
                 return json.load(resp)
         except Exception as e:  # 网络抖动 / 大响应截断，重试一次
             last = e
     raise RuntimeError(f"请求 GitHub 失败：{last}")
 
 
-def _download(url: str, dest: Path, expect: int | None = None, retries: int = 3) -> None:
+def _download(url: str, dest: Path, expect: int | None = None, retries: int = 3,
+              manual_url: str | None = None) -> None:
     """一次性读入内存落盘（脚本仅几十 KB），带大小校验与重试，绕开分块读取截断。"""
     last: Exception | None = None
     for attempt in range(retries):
@@ -71,7 +175,7 @@ def _download(url: str, dest: Path, expect: int | None = None, retries: int = 3)
             else:
                 print(f"  正在下载 {dest.name}…", flush=True)
             req = urllib.request.Request(url, headers={"User-Agent": "android-lab"})
-            with urllib.request.urlopen(req, timeout=120) as resp:
+            with _opener().open(req, timeout=120) as resp:
                 data = resp.read()
             if expect and len(data) != expect:
                 raise RuntimeError(f"大小不符：下载 {len(data)}，期望 {expect}")
@@ -81,6 +185,8 @@ def _download(url: str, dest: Path, expect: int | None = None, retries: int = 3)
         except Exception as e:
             last = e
             print(f"  下载第 {attempt + 1}/{retries} 次失败：{e}", flush=True)
+    if manual_url:
+        manual_hint(manual_url, dest, dest.name)
     raise RuntimeError(f"下载失败（重试 {retries} 次）：{last}")
 
 
@@ -178,7 +284,12 @@ def ensure_script(variant: str = DEFAULT_VARIANT, version: str | None = None,
             return cached
 
     print("  本地未缓存上游脚本，正在联网解析上游 release…", flush=True)
-    rel = find_release(variant, version)
+    try:
+        rel = find_release(variant, version)
+    except Exception:
+        manual_hint(f"https://github.com/{REPO}/releases",
+                    CACHE_DIR / "<release-tag>" / SCRIPT_NAME, SCRIPT_NAME)
+        raise
     tag = rel["tag_name"]
     asset = next((a for a in rel["assets"] if a["name"] == SCRIPT_NAME), None)
     if asset is None:
@@ -190,7 +301,8 @@ def ensure_script(variant: str = DEFAULT_VARIANT, version: str | None = None,
         print(f"  上游脚本已缓存：{dest}", flush=True)
         return dest, tag
 
-    _download(asset["browser_download_url"], dest, expect=asset["size"])
+    release_url = f"https://github.com/{REPO}/releases/tag/{tag}"
+    _download(asset["browser_download_url"], dest, expect=asset["size"], manual_url=release_url)
     print(f"  已下载上游脚本 {tag} -> {dest}", flush=True)
     return dest, tag
 
@@ -235,6 +347,7 @@ def prefetch_assets(variant: str, tag: str, force: bool = False) -> Path:
 
     out = CACHE_DIR / "assets" / ver
     out.mkdir(parents=True, exist_ok=True)
+    release_url = f"https://github.com/{REPO}/releases/tag/{tag}"
     for name in wanted:
         asset = assets.get(name)
         if asset is None:
@@ -242,7 +355,7 @@ def prefetch_assets(variant: str, tag: str, force: bool = False) -> Path:
         dest = out / name
         if dest.exists() and not force and dest.stat().st_size == asset["size"]:
             continue
-        _download(asset["browser_download_url"], dest, expect=asset["size"])
+        _download(asset["browser_download_url"], dest, expect=asset["size"], manual_url=release_url)
         print(f"  资产: {name}", flush=True)
     return out
 
@@ -310,11 +423,13 @@ def ensure_manager_apk(variant: str, version: str, force: bool = False,
         repo = MANAGER_EXTERNAL_REPO[variant]
         rel = http_json(f"https://api.github.com/repos/{repo}/releases/tags/{version}")
         apk = _pick_manager_apk(rel["assets"])
+        manager_url = f"https://github.com/{repo}/releases/tag/{version}"
     elif variant in MANAGER_BUNDLED:
         if not root_tag:
             raise RuntimeError(f"变体 {variant} 的 manager 随 root release 分发，缺少 root tag")
         rel = _release_detail(root_tag)
         apk = _pick_manager_apk(rel["assets"])
+        manager_url = f"https://github.com/{REPO}/releases/tag/{root_tag}"
     else:
         raise RuntimeError(
             f"变体 {variant} 暂未接入管理器 APK 下载，请手动安装对应上游管理器"
@@ -330,7 +445,7 @@ def ensure_manager_apk(variant: str, version: str, force: bool = False,
     if dest.exists() and not force and dest.stat().st_size == apk["size"]:
         print(f"  管理器 APK 已缓存：{dest}", flush=True)
         return dest
-    _download(apk["browser_download_url"], dest, expect=apk["size"])
+    _download(apk["browser_download_url"], dest, expect=apk["size"], manual_url=manager_url)
     print(f"  管理器 APK: {apk['name']}", flush=True)
     return dest
 
