@@ -66,6 +66,10 @@ def _download(url: str, dest: Path, expect: int | None = None, retries: int = 3)
     last: Exception | None = None
     for attempt in range(retries):
         try:
+            if attempt > 0:
+                print(f"  重试下载 {dest.name}（第 {attempt + 1} 次）…", flush=True)
+            else:
+                print(f"  正在下载 {dest.name}…", flush=True)
             req = urllib.request.Request(url, headers={"User-Agent": "android-lab"})
             with urllib.request.urlopen(req, timeout=120) as resp:
                 data = resp.read()
@@ -76,7 +80,7 @@ def _download(url: str, dest: Path, expect: int | None = None, retries: int = 3)
             return
         except Exception as e:
             last = e
-            print(f"  下载第 {attempt + 1}/{retries} 次失败：{e}")
+            print(f"  下载第 {attempt + 1}/{retries} 次失败：{e}", flush=True)
     raise RuntimeError(f"下载失败（重试 {retries} 次）：{last}")
 
 
@@ -111,6 +115,7 @@ def find_release(variant: str, version: str | None = None) -> dict:
     if variant not in VARIANTS:
         raise ValueError(f"未知变体 {variant!r}（可选：{', '.join(VARIANTS)}）")
 
+    print(f"  正在查询上游 {variant} 的 release 列表…", flush=True)
     tags = http_json(f"https://api.github.com/repos/{REPO}/tags?per_page=30")
     names = [t["name"] for t in tags if _variant_of(t["name"]) == variant]
 
@@ -169,9 +174,10 @@ def ensure_script(variant: str = DEFAULT_VARIANT, version: str | None = None,
     if version is None and not force:
         cached = _cached_script(variant)
         if cached:
-            print(f"  上游脚本已缓存：{cached[0]}")
+            print(f"  上游脚本已缓存：{cached[0]}", flush=True)
             return cached
 
+    print("  本地未缓存上游脚本，正在联网解析上游 release…", flush=True)
     rel = find_release(variant, version)
     tag = rel["tag_name"]
     asset = next((a for a in rel["assets"] if a["name"] == SCRIPT_NAME), None)
@@ -181,11 +187,11 @@ def ensure_script(variant: str = DEFAULT_VARIANT, version: str | None = None,
 
     dest = CACHE_DIR / tag / SCRIPT_NAME
     if dest.exists() and not force:
-        print(f"  上游脚本已缓存：{dest}")
+        print(f"  上游脚本已缓存：{dest}", flush=True)
         return dest, tag
 
     _download(asset["browser_download_url"], dest, expect=asset["size"])
-    print(f"  已下载上游脚本 {tag} -> {dest}")
+    print(f"  已下载上游脚本 {tag} -> {dest}", flush=True)
     return dest, tag
 
 
@@ -237,7 +243,7 @@ def prefetch_assets(variant: str, tag: str, force: bool = False) -> Path:
         if dest.exists() and not force and dest.stat().st_size == asset["size"]:
             continue
         _download(asset["browser_download_url"], dest, expect=asset["size"])
-        print(f"  资产: {name}")
+        print(f"  资产: {name}", flush=True)
     return out
 
 
@@ -297,7 +303,7 @@ def ensure_manager_apk(variant: str, version: str, force: bool = False,
     if not force:
         cached = next(dest_dir.glob("*-release.apk"), None)
         if cached and cached.stat().st_size > 0:
-            print(f"  管理器 APK 已缓存：{cached}")
+            print(f"  管理器 APK 已缓存：{cached}", flush=True)
             return cached
 
     if variant in MANAGER_EXTERNAL_REPO:
@@ -322,10 +328,10 @@ def ensure_manager_apk(variant: str, version: str, force: bool = False,
 
     dest = dest_dir / apk["name"]
     if dest.exists() and not force and dest.stat().st_size == apk["size"]:
-        print(f"  管理器 APK 已缓存：{dest}")
+        print(f"  管理器 APK 已缓存：{dest}", flush=True)
         return dest
     _download(apk["browser_download_url"], dest, expect=apk["size"])
-    print(f"  管理器 APK: {apk['name']}")
+    print(f"  管理器 APK: {apk['name']}", flush=True)
     return dest
 
 

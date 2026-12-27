@@ -37,6 +37,9 @@ public sealed class CliRunner
         // 否则 Windows 下 Python 默认按 locale（GBK）编码中文，按 UTF-8 读会乱码。
         psi.EnvironmentVariables["PYTHONUTF8"] = "1";
         psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+        // 关闭 Python 块缓冲：联网拉取上游脚本/资产等阶段的提示能逐行实时回到输出框，
+        // 否则子进程非 TTY 时 stdout 攒在缓冲区，要等到进程退出才一次性吐出，页面像卡死。
+        psi.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
         psi.ArgumentList.Add("cli.py");
         foreach (var a in args) psi.ArgumentList.Add(a);
 

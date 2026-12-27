@@ -149,6 +149,31 @@ public sealed partial class RootPage : Page
         if (string.IsNullOrEmpty(line)) return;
         OutputBox.Text += (OutputBox.Text.Length > 0 ? "\n" : "") + line;
         OutputScroll.ChangeView(null, double.MaxValue, null);
+        SyncStageText(line);
+    }
+
+    /// <summary>
+    /// 忙碌期间把状态卡文案跟随后端实际阶段（联网解析 / 下载脚本 / 预取资产 / 装管理器），
+    /// 避免长时间只显示开头那句"正在查询"，看起来像卡死。
+    /// </summary>
+    private void SyncStageText(string line)
+    {
+        if (!_busy) return;
+        var s = line.Trim();
+        string? label = null;
+        if (s.Contains("正在查询上游") || s.Contains("正在联网解析上游"))
+            label = "正在联网解析上游 release（本地未缓存）…";
+        else if (s.Contains("正在下载上游脚本") || s.Contains("avd-ksu.py"))
+            label = "正在下载上游脚本…";
+        else if (s.Contains("正在下载"))
+            label = "正在下载上游资产…";
+        else if (s.Contains("资产:"))
+            label = "正在预取 root 资产…";
+        else if (s.Contains("管理器 APK"))
+            label = "正在下载管理器 APK…";
+        else if (s.Contains("上游脚本已缓存") || s.Contains("已下载上游脚本"))
+            label = "脚本已就绪，正在查询 root 状态…";
+        if (label != null) StatusText.Text = label;
     }
 
     private async Task<ContentDialogResult> ConfirmAsync(string title, string content)
