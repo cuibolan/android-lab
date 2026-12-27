@@ -95,6 +95,33 @@
                 </Grid>
             </Border>
 
+            <!-- 条款和协议 -->
+            <Border Style="{StaticResource AppCardStyle}" Padding="16,14">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="条款和协议" FontSize="13.5" FontWeight="SemiBold" />
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                        <HyperlinkButton Content="MIT 许可条款" Padding="0"
+                                         Foreground="{ThemeResource AppAccentBrush}"
+                                         Tag="https://github.com/cuibolan/android-lab/blob/main/LICENSE"
+                                         Click="OnOpenLink" />
+                        <HyperlinkButton Content="第三方与上游许可" Padding="0"
+                                         Foreground="{ThemeResource AppAccentBrush}"
+                                         Tag="https://github.com/cuibolan/android-lab/blob/main/THIRD_PARTY_LICENSES.md"
+                                         Click="OnOpenLink" />
+                        <HyperlinkButton Content="使用说明与免责" Padding="0"
+                                         Foreground="{ThemeResource AppAccentBrush}"
+                                         Tag="https://github.com/cuibolan/android-lab/blob/main/README.md"
+                                         Click="OnOpenLink" />
+                        <HyperlinkButton Content="问题反馈（Issues）" Padding="0"
+                                         Foreground="{ThemeResource AppAccentBrush}"
+                                         Tag="https://github.com/cuibolan/android-lab/issues"
+                                         Click="OnOpenLink" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource AppCaptionStyle}" TextWrapping="Wrap"
+                               Text="© 2026 cuibolan · 本仓库代码以 MIT 协议发布；上游脚本、内核模块、管理器 APK 与 Google 系统镜像各按其原许可证，运行时按需下载、不随包分发。仅供本机测试、开发与学习，不支持绕过应用风控、反作弊或版权保护。" />
+                </StackPanel>
+            </Border>
+
             <!-- 折叠信息 -->
             <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                       Background="{ThemeResource AppCardBackgroundBrush}"

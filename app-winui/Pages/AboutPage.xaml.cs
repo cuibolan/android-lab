@@ -43,11 +43,19 @@ public sealed partial class AboutPage : Page
         App.MainWindow?.SetStatus("仓库链接已复制到剪贴板");
     }
 
-    private void OnOpenRepo(object sender, RoutedEventArgs e)
+    private void OnOpenRepo(object sender, RoutedEventArgs e) => OpenUrl(RepoUrl);
+
+    private void OnOpenLink(object sender, RoutedEventArgs e)
+    {
+        if (sender is HyperlinkButton btn && btn.Tag is string url)
+            OpenUrl(url);
+    }
+
+    private void OpenUrl(string url)
     {
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(RepoUrl)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url)
             {
                 UseShellExecute = true
             });
