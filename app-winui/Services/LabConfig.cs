@@ -32,6 +32,8 @@ public sealed class LabConfig
     public int MemoryMb { get; set; } = 2048;
     public int Cpus { get; set; } = 2;
     public string Gpu { get; set; } = "swangle";
+    /// <summary>Vulkan guest HAL：on=启用，off=关闭（默认 off）。</summary>
+    public string Vulkan { get; set; } = "off";
     public string AdbExe { get; set; } = "";
     public string Host { get; } = "127.0.0.1";
     public string AdbSerial => $"{Host}:{AdbPort}";
@@ -84,6 +86,7 @@ public sealed class LabConfig
                     cfg.MemoryMb = GetInt(em, "memory_mb", cfg.MemoryMb);
                     cfg.Cpus = GetInt(em, "cpus", cfg.Cpus);
                     cfg.Gpu = GetStr(em, "gpu", cfg.Gpu);
+                    cfg.Vulkan = GetStr(em, "vulkan", cfg.Vulkan);
                     cfg.SharedDir = GetStr(em, "shared_dir", Path.Combine(root, "shared"));
                 }
 
@@ -137,6 +140,28 @@ public sealed class LabConfig
             File.WriteAllText(ConfigPath,
                 root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
             SysDir = newSysDir;
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>把内存 / 图形档位 / Vulkan 写回 lab.json（运行参数，需重启实例生效）。</summary>
+    public bool SaveRuntimeSettings(int memoryMb, string gpu, string vulkan)
+    {
+        try
+        {
+            if (!File.Exists(ConfigPath)) return false;
+            var node = JsonNode.Parse(File.ReadAllText(ConfigPath));
+            if (node is not JsonObject root) return false;
+            if (root["emulator"] is not JsonObject em) return false;
+            em["memory_mb"] = memoryMb;
+            em["gpu"] = gpu;
+            em["vulkan"] = vulkan;
+            File.WriteAllText(ConfigPath,
+                root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+            MemoryMb = memoryMb;
+            Gpu = gpu;
+            Vulkan = vulkan;
             return true;
         }
         catch { return false; }

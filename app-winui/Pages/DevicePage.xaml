@@ -29,6 +29,51 @@
                 <Button Click="OnRefresh" Content="刷新" Padding="14,6" CornerRadius="4" />
             </StackPanel>
 
+            <Border Style="{StaticResource AppCardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="运行参数" FontSize="13" FontWeight="SemiBold" />
+                    <Grid ColumnSpacing="12" RowSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="内存 RAM" VerticalAlignment="Center"
+                                   FontSize="12.5" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                        <ComboBox x:Name="MemoryBox" Grid.Row="0" Grid.Column="1" MinWidth="220" HorizontalAlignment="Left">
+                            <ComboBoxItem Content="2 GB（2048 MB）" Tag="2048" />
+                            <ComboBoxItem Content="4 GB（4096 MB）" Tag="4096" />
+                            <ComboBoxItem Content="6 GB（6144 MB）" Tag="6144" />
+                            <ComboBoxItem Content="8 GB（8192 MB）" Tag="8192" />
+                        </ComboBox>
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="图形档位" VerticalAlignment="Center"
+                                   FontSize="12.5" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                        <ComboBox x:Name="GpuBox" Grid.Row="1" Grid.Column="1" MinWidth="220" HorizontalAlignment="Left">
+                            <ComboBoxItem Content="高性能（主机 GPU）" Tag="host" />
+                            <ComboBoxItem Content="节能（软件 SwiftShader）" Tag="swangle" />
+                        </ComboBox>
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Vulkan" VerticalAlignment="Center"
+                                   FontSize="12.5" Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                        <ComboBox x:Name="VulkanBox" Grid.Row="2" Grid.Column="1" MinWidth="220" HorizontalAlignment="Left">
+                            <ComboBoxItem Content="关闭" Tag="off" />
+                            <ComboBoxItem Content="启用" Tag="on" />
+                        </ComboBox>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Click="OnSaveRuntime" Padding="14,6" CornerRadius="4" Content="保存并写入配置" />
+                        <TextBlock x:Name="RuntimeHint" VerticalAlignment="Center"
+                                   Style="{StaticResource AppCaptionStyle}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <Border Style="{StaticResource AppCardStyle}" Padding="0">
                 <StackPanel>
                     <Border Background="{ThemeResource AppTableHeaderBrush}" Padding="16,9"

@@ -118,6 +118,11 @@ class EmulatorBackend:
         mem = int(self.raw.get("memory_mb", 2048))
         cpus = int(self.raw.get("cpus", 2))
         gpu = self.raw.get("gpu", "swangle")
+        # Vulkan feature 名见 sdk/emulator/lib/advancedFeatures.ini（Vulkan，默认 off）。
+        # on -> -feature Vulkan 强制启用 guest Vulkan HAL；off -> -feature -Vulkan 显式关闭；
+        # 空/缺省不传，沿用镜像与 ini 默认。Vulkan 后端由当前 gpu 模式决定：host 走主机
+        # GPU，swangle 走 SwiftShader 软件 ICD。
+        vulkan = str(self.raw.get("vulkan", "off")).strip().lower()
         args = [
             "-avd", self.avd,
             "-port", str(self.console_port),
@@ -127,6 +132,10 @@ class EmulatorBackend:
             "-netdelay", "none", "-netspeed", "full",
             "-dns-server", "223.5.5.5,119.29.29.29",
         ]
+        if vulkan == "on":
+            args += ["-feature", "Vulkan"]
+        elif vulkan == "off":
+            args += ["-feature", "-Vulkan"]
         if wipe:
             args.append("-wipe-data")
         else:

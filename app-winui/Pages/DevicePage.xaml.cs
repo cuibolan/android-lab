@@ -18,10 +18,43 @@ public sealed partial class DevicePage : Page
 
     private async void OnRefresh(object sender, RoutedEventArgs e) => await RefreshAsync();
 
+    private static void SelectByTag(ComboBox box, string tag)
+    {
+        foreach (var item in box.Items)
+        {
+            if (item is ComboBoxItem it &&
+                string.Equals(it.Tag as string, tag, StringComparison.Ordinal))
+            {
+                box.SelectedItem = it;
+                return;
+            }
+        }
+        box.SelectedIndex = 0;
+    }
+
+    private static string? TagOf(ComboBox box) =>
+        (box.SelectedItem as ComboBoxItem)?.Tag as string;
+
+    private void OnSaveRuntime(object sender, RoutedEventArgs e)
+    {
+        var cfg = _state.Cfg;
+        var memTag = TagOf(MemoryBox);
+        int mem = int.TryParse(memTag, out var m) ? m : cfg.MemoryMb;
+        var gpu = TagOf(GpuBox) ?? cfg.Gpu;
+        var vulkan = TagOf(VulkanBox) ?? cfg.Vulkan;
+        bool ok = cfg.SaveRuntimeSettings(mem, gpu, vulkan);
+        RuntimeHint.Text = ok ? "已写入 lab.json，重启实例后生效" : "写入失败（配置文件不可写）";
+        App.MainWindow?.SetStatus(ok ? "运行参数已保存，重启实例后生效" : "运行参数保存失败");
+    }
+
     private async Task RefreshAsync()
     {
         var cfg = _state.Cfg;
         await _state.RefreshAsync();
+
+        SelectByTag(MemoryBox, cfg.MemoryMb.ToString());
+        SelectByTag(GpuBox, cfg.Gpu);
+        SelectByTag(VulkanBox, cfg.Vulkan);
 
         var rows = new List<(string, string)>
         {

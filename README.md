@@ -110,6 +110,22 @@ python cli.py emu start --gui --wipe
 - 基于 `adb push/pull` 递归复制，**是手动同步，不是实时挂载**——改动一侧后要执行一次同步才会到另一侧。官方 Android Emulator 没有 VirtualBox 那种宿主机目录直挂 guest 的共享目录机制。
 - 目录复制走 `<dir>/.` 形式，避免在另一侧套出嵌套子目录；`shared/` 已 gitignore，不入库。
 
+## 运行参数（内存 / 图形 / Vulkan）
+
+`lab.json` 的 `emulator` 段可调三项，设备页与 CLI 都能改：
+
+- **内存 RAM** `memory_mb`：2048 / 4096 / 6144 / 8192（2/4/6/8 GB），对应 `-memory`。
+- **图形档位** `gpu`：`host`=高性能（主机 GPU 硬件加速）；`swangle`=节能（SwiftShader 软件渲染，兜底）。对应 `-gpu`。
+- **Vulkan** `vulkan`：`off`=关闭 guest Vulkan HAL（默认）；`on`=启用，对应 `-feature Vulkan`。Vulkan 后端随当前 gpu 模式：host 走主机 GPU，swangle 走软件 ICD。
+
+CLI 可临时覆盖（优先于 lab.json，**不写回文件**）：
+
+```powershell
+python cli.py emu start --gui --memory-mb 6144 --gpu host --vulkan on
+```
+
+WinUI「实例」页的「运行参数」卡片选好档位后点「保存并写入配置」；改动需**重启实例**后生效。
+
 ## Root（KernelSU/FinaSU）
 
 Play 镜像都是 user 构建（`ro.debuggable=0`），`adb root` / `su` 直接不可用。这里的 root 走上游 **LKM（可加载内核模块）方案**修补 ramdisk，不替换内核、不刷 `boot.img`。

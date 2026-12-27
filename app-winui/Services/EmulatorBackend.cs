@@ -100,6 +100,10 @@ public sealed class EmulatorBackend
             "-netdelay", "none", "-netspeed", "full",
             "-dns-server", "223.5.5.5,119.29.29.29",
         };
+        // Vulkan feature 名见 advancedFeatures.ini（Vulkan，默认 off）。
+        var vulkan = (_cfg.Vulkan ?? "off").Trim().ToLowerInvariant();
+        if (vulkan == "on") args.AddRange(new[] { "-feature", "Vulkan" });
+        else if (vulkan == "off") args.AddRange(new[] { "-feature", "-Vulkan" });
         if (wipe) args.Add("-wipe-data");
         else args.Add("-no-snapshot-load");   // 不加载旧快照，退出时仍保存新快照
         if (headless) args.Add("-no-window");

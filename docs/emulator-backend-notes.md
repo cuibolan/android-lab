@@ -87,6 +87,9 @@ adb/脚本封装，镜像本身可替换。
 - `-no-boot-anim`：关引导动画（之前被引导动画慢卡住）
 - `-no-metrics`、`-no-snapshot-load`：不加载旧快照，但退出仍允许存新快照
 - `-gpu swangle`：SwiftShader 软件渲染兜底，稳定；`-gpu host`：走主机 GPU 硬件加速
+- `-feature Vulkan` / `-feature -Vulkan`：guest Vulkan HAL 开关（feature 名见
+  `sdk/emulator/lib/advancedFeatures.ini`，默认 off）。启用后 Vulkan 后端随当前 gpu
+  模式：host 走主机 GPU，swangle 走 SwiftShader 软件 ICD；无独立的「选 Vulkan 驱动」参数。
 - GPU/加速实测（本机 Intel UHD Graphics 730 核显，驱动 32.0.101.7088，emulator 37.3.8）：
   - CPU 虚拟化：日志 `WHPX ... accelerator is operational`，正常。
   - `host` 后端：日志绑定 `Intel(R) UHD Graphics 730`、GLES 3.0，`hasSufficientHwGpu` 通过，干净 userdata 下可正常 boot、device online。

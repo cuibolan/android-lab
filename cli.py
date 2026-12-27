@@ -93,6 +93,13 @@ def cmd_emu_status(args: argparse.Namespace) -> None:
 
 def cmd_emu_start(args: argparse.Namespace) -> None:
     cfg, b, adb = _open()
+    # 命令行覆盖优先于 lab.json：内存 / 图形档位 / Vulkan。
+    if args.memory_mb:
+        b.raw["memory_mb"] = args.memory_mb
+    if args.gpu:
+        b.raw["gpu"] = args.gpu
+    if args.vulkan:
+        b.raw["vulkan"] = args.vulkan
     rc, out, err = b.start(headless=not args.gui, wipe=args.wipe)
     print(f"启动 {b.avd} (rc={rc})")
     if out:
@@ -347,6 +354,12 @@ def build_parser() -> argparse.ArgumentParser:
     ems = _em("start", cmd_emu_start, "启动 AVD")
     ems.add_argument("--gui", action="store_true", help="带窗口启动（默认无头）")
     ems.add_argument("--wipe", action="store_true", help="擦除用户数据冷启动（换镜像后必须）")
+    ems.add_argument("--memory-mb", type=int, default=None,
+                     help="覆盖内存 MB（如 2048/4096/6144/8192），默认取 lab.json memory_mb")
+    ems.add_argument("--gpu", choices=["host", "swangle"], default=None,
+                     help="覆盖图形档位：host=高性能(主机 GPU) / swangle=节能(软件)")
+    ems.add_argument("--vulkan", choices=["on", "off"], default=None,
+                     help="覆盖 Vulkan：on=启用 guest Vulkan HAL / off=关闭")
 
     _em("stop", cmd_emu_stop, "停止 AVD")
 
