@@ -42,12 +42,16 @@
 
         <!-- 当前状态 -->
         <Border Grid.Row="1" Style="{StaticResource AppCardStyle}">
-            <StackPanel Spacing="4">
-                <TextBlock Text="当前状态" FontSize="13" FontWeight="SemiBold"
-                           Foreground="{ThemeResource AppPrimaryTextBrush}" />
-                <TextBlock x:Name="StatusText" Text="尚未查询。点「刷新状态」读取 ramdisk 与内核信息。"
-                           FontSize="12.5" TextWrapping="Wrap"
-                           Foreground="{ThemeResource AppSecondaryTextBrush}" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <ProgressRing x:Name="BusyRing" IsActive="False" Visibility="Collapsed"
+                              Width="18" Height="18" VerticalAlignment="Center" />
+                <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Text="当前状态" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{ThemeResource AppPrimaryTextBrush}" />
+                    <TextBlock x:Name="StatusText" Text="尚未查询。点「刷新状态」读取 ramdisk 与内核信息。"
+                               FontSize="12.5" TextWrapping="Wrap"
+                               Foreground="{ThemeResource AppSecondaryTextBrush}" />
+                </StackPanel>
             </StackPanel>
         </Border>
 

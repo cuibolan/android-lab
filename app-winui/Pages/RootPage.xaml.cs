@@ -47,7 +47,7 @@ public sealed partial class RootPage : Page
     private void OnStatus(object sender, RoutedEventArgs e) => _ = RunStatusAsync();
 
     private async void OnList(object sender, RoutedEventArgs e) =>
-        await RunActionAsync("list", null, quiet: true);
+        await RunActionAsync("list", null, quiet: true, busyText: "正在列出可下载清单…");
 
     private async void OnPatch(object sender, RoutedEventArgs e)
     {
@@ -56,7 +56,8 @@ public sealed partial class RootPage : Page
                 "将按当前镜像内核修补 ramdisk（注入内核模块）。打补丁后需冷启动引擎生效。继续？")
             != ContentDialogResult.Primary)
             return;
-        await RunActionAsync("patch", "补丁已应用；请冷启动引擎后打开管理器确认。");
+        await RunActionAsync("patch", "补丁已应用；请冷启动引擎后打开管理器确认。",
+            busyText: "正在打补丁，请稍候…");
     }
 
     private async void OnRestore(object sender, RoutedEventArgs e)
@@ -66,22 +67,24 @@ public sealed partial class RootPage : Page
                 "将还原 stock ramdisk，移除已打的 root 补丁。继续？")
             != ContentDialogResult.Primary)
             return;
-        await RunActionAsync("restore", "已还原 stock ramdisk。");
+        await RunActionAsync("restore", "已还原 stock ramdisk。", busyText: "正在还原 ramdisk…");
     }
 
     private async void OnManager(object sender, RoutedEventArgs e) =>
-        await RunActionAsync("manager", "管理器已下载并安装到设备。");
+        await RunActionAsync("manager", "管理器已下载并安装到设备。", busyText: "正在下载并安装管理器…");
 
     private async void OnStart(object sender, RoutedEventArgs e) =>
-        await RunActionAsync("start", "已冷启动引擎（不加载旧快照）。");
+        await RunActionAsync("start", "已冷启动引擎（不加载旧快照）。", busyText: "正在冷启动引擎…");
 
-    private async Task RunStatusAsync() => await RunActionAsync("status", null, quiet: true);
+    private async Task RunStatusAsync() =>
+        await RunActionAsync("status", null, quiet: true, busyText: "正在查询 root 状态…");
 
-    private async Task RunActionAsync(string subcmd, string? doneText, bool quiet = false)
+    private async Task RunActionAsync(string subcmd, string? doneText, bool quiet = false, string? busyText = null)
     {
         if (_busy) return;
         _busy = true;
         SetButtonsEnabled(false);
+        SetBusy(true, busyText ?? "正在执行…");
 
         var args = new List<string> { "emu", "root", "--variant", CurrentVariant };
         if (CurrentVersion.Length > 0) args.AddRange(new[] { "--version", CurrentVersion });
@@ -89,7 +92,7 @@ public sealed partial class RootPage : Page
         if (!AllowShell) args.Add("--no-allow-shell");
         args.Add(subcmd);
 
-        AppendOutput($"$ emu root {string.Join(" ", args)}");
+        AppendOutput($"$ {string.Join(" ", args)}");
         var progress = new Progress<string>(AppendOutput);
         try
         {
@@ -116,7 +119,15 @@ public sealed partial class RootPage : Page
         {
             _busy = false;
             SetButtonsEnabled(true);
+            SetBusy(false);
         }
+    }
+
+    private void SetBusy(bool busy, string? text = null)
+    {
+        BusyRing.IsActive = busy;
+        BusyRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        if (busy && !string.IsNullOrEmpty(text)) StatusText.Text = text;
     }
 
     private void SetButtonsEnabled(bool enabled)
