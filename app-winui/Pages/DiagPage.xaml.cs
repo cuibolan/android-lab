@@ -70,6 +70,8 @@ public sealed partial class DiagPage : Page
         await _state.RefreshAsync();
         await Task.Run(() =>
         {
+        try
+        {
             // 1 emulator.exe
             bool emu = File.Exists(cfg.EmulatorExe);
             items.Add((emu, "检查 emulator.exe",
@@ -122,10 +124,11 @@ public sealed partial class DiagPage : Page
             }
             catch { }
             bool hasBridge = bridge.Length > 0 && bridge != "0";
+            var bridgeDesc = string.IsNullOrEmpty(bridge) ? "空" : bridge;
             items.Add((hasBridge, "检查 ARM 转译层",
                 !img ? "镜像目录不可读，无法判断"
                       : hasBridge ? $"镜像内置 {bridge}，可安装 ARM-only 应用"
-                                  : $"镜像未内置转译（bridge={bridge.Replace("", "空")}），只能跑 x86_64 应用"));
+                                  : $"镜像未内置转译（bridge={bridgeDesc}），只能跑 x86_64 应用"));
 
             // 6 引擎进程（实时探测，不读缓存）
             bool running;
@@ -151,6 +154,11 @@ public sealed partial class DiagPage : Page
                     string.IsNullOrEmpty(abi) ? "读不到 ro.product.cpu.abilist"
                         : $"{abi}（{(armOnline ? "含 arm64，转译已生效" : "不含 arm，装不了 ARM-only 应用")}）"));
             }
+        }
+        catch (Exception ex)
+        {
+            items.Add((false, "诊断采集异常", ex.Message));
+        }
         });
 
         DispatcherQueue.TryEnqueue(() =>
